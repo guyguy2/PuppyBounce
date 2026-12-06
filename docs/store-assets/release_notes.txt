@@ -1,0 +1,6 @@
+Initial 1.0.0 release of Puppy Bounce:
+- 5 scenic chapters (15 waves) in Arcade 16-Bit plus Classic 1984 and Endless modes
+- 4 puppy breeds, Golden Squeaky Bone boosts, and Confetti Balloon rallies
+- Cozy flower-cushion landings with 100% non-destructive Naptime endings
+- 3 touch control presets, keyboard support, original 16-bit audio, haptics, and Reduced Motion
+- 100% offline, zero ads, and zero tracking

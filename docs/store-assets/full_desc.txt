@@ -1,0 +1,20 @@
+Puppy Bounce is a cheerful 16-bit arcade rescue game with original pixel art, synthesized music, and a 100% cozy, non-destructive fail state. Snap Barnaby and Pip's Marshmallow Pillow across three columns to bounce leaping puppies from the treehouse windows safely into Mama Biscuit's Cozy Rescue Wagon.
+
+COZY 3-COLUMN BOUNCING ACTION
+- 4 Playful Breeds: Rescue Biscuit, Fluffy, Zoomie Corgi, and Sleepy Pug, each with distinct bounce timing and rhythms.
+- Soft Clover Cushion Landings: Missed puppies land unharmed on fluffy flower cushions, giggle with wagging tails, and curl up for Naptime.
+- Golden Squeaky Bone & Balloon Rallies: Grab the Golden Squeaky Bone for a wider marshmallow cushion and counter-volley Rascal Raccoon's Confetti Balloons.
+
+THREE GAME MODES
+- Arcade 16-Bit: 5 scenic chapters across 15 handcrafted waves with mercy bonuses.
+- Classic 1984: Strict 3-column retro pacing and 3 Nap Pillows for classic high-score chasers.
+- Endless Mode: Continuous wave survival cycling through all 5 handcrafted backdrops.
+
+TOUCH PRESETS & ACCESSIBILITY
+- Choose 3-Lane Tap, Direct Drag (1:1 slide rail), or Left/Right Buttons, plus hardware keyboard controls.
+- Includes original 16-bit soundtrack, SFX toggle, haptics, and Reduced Motion support.
+
+100% OFFLINE & AD-FREE
+Zero ads, zero accounts, zero tracking, and zero internet permission required. Your chapter progress and high scores stay privately on your device.
+
+Source code & feedback: https://github.com/guyguy2/PuppyBounce
