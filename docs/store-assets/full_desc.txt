@@ -1,5 +1,7 @@
 Puppy Bounce is a cheerful 16-bit arcade rescue game with original pixel art, synthesized music, and a 100% cozy, non-destructive fail state. Snap Barnaby and Pip's Marshmallow Pillow across three columns to bounce leaping puppies from the treehouse windows safely into Mama Biscuit's Cozy Rescue Wagon.
 
+100% offline-first and ad-free - no ads, no accounts, and no internet required.
+
 COZY 3-COLUMN BOUNCING ACTION
 - 4 Playful Breeds: Rescue Biscuit, Fluffy, Zoomie Corgi, and Sleepy Pug, each with distinct bounce timing and rhythms.
 - Soft Clover Cushion Landings: Missed puppies land unharmed on fluffy flower cushions, giggle with wagging tails, and curl up for Naptime.
