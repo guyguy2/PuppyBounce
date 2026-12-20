@@ -1,5 +1,6 @@
 [versions]
 agp = "9.5.2"
+playPublisher = "4.1.2"
 coreSplashscreen = "1.2.0"
 gdx = "1.14.2"
 junit = "4.13.2"
@@ -12,3 +13,4 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }

@@ -1,7 +1,9 @@
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.play.publisher)
 }
 
 val natives: Configuration = configurations.create("natives")
@@ -59,10 +61,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (releaseKeystorePath != null) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (releaseKeystorePath != null) {
+                signingConfig = signingConfigs.getByName("release")
             }
             ndk {
                 debugSymbolLevel = "SYMBOL_TABLE"
@@ -112,6 +112,13 @@ androidComponents {
             "targetSdk $target < $minPlayTargetSdk required by Google Play"
         }
     }
+}
+
+play {
+    useApplicationDefaultCredentials.set(true)
+    track.set("internal")
+    releaseStatus.set(ReleaseStatus.COMPLETED)
+    defaultToAppBundles.set(true)
 }
 
 dependencies {
