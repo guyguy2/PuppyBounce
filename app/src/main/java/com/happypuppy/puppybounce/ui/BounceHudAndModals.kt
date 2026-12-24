@@ -790,9 +790,10 @@ class BounceHudAndModals(
         aboutRateRect = HitRect(card.x + 276f, card.y + 84f, 232f, 48f)
         aboutCloseRect = HitRect(cx - 120f, card.y + 22f, 240f, 48f)
 
+        val trustPillW = 404f
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - 170f, card.y + 224f, 340f, 30f, 999f, GameUiPalette.SURFACE_ELEVATED)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - trustPillW * 0.5f, card.y + 224f, trustPillW, 30f, 999f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, aboutPrivacyRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
         GameUiPrimitives.drawButtonFilled(shapes, aboutRateRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
         GameUiPrimitives.drawButtonFilled(shapes, aboutCloseRect, GameUiPalette.ACCENT_PRIMARY, 12f)
@@ -814,14 +815,19 @@ class BounceHudAndModals(
             0.46f,
             GameUiPalette.TEXT_PRIMARY,
         )
+        val trustText = "Offline - Ad-free - No data collected"
+        val trustMaxW = trustPillW - 24f
+        sprites.font.data.setScale(0.34f)
+        layout.setText(sprites.font, trustText)
+        val trustScale = if (layout.width > trustMaxW && layout.width > 0f) 0.34f * (trustMaxW / layout.width) else 0.34f
         GameUiPrimitives.drawCenteredText(
             batch,
             sprites.font,
             layout,
-            "Offline-first - No data collected",
+            trustText,
             cx,
             card.y + 239f,
-            0.36f,
+            trustScale,
             GameUiPalette.ACCENT_SUCCESS,
         )
         GameUiPrimitives.drawCenteredText(
@@ -838,7 +844,7 @@ class BounceHudAndModals(
             batch,
             sprites.font,
             layout,
-            "HappyPuppyApps  |  MIT License",
+            "Happy Puppy Apps  |  MIT License",
             cx,
             card.y + 158f,
             0.34f,
