@@ -13,6 +13,7 @@ import com.happypuppy.puppybounce.sim.CushionPhase
 import com.happypuppy.puppybounce.sim.FlyerKind
 import com.happypuppy.puppybounce.sim.GamePhase
 import com.happypuppy.puppybounce.sim.WorldConstants
+import com.happypuppy.puppybounce.ui.BounceTypography
 import com.happypuppy.puppybounce.ui.GameUiPalette
 import com.happypuppy.puppybounce.ui.GameUiPrimitives
 import com.happypuppy.puppybounce.ui.HitRect
@@ -605,7 +606,7 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
                         text = labels[i],
                         centerX = r.x + r.w * 0.5f,
                         centerY = r.y + r.h * 0.5f,
-                        scale = 0.48f,
+                        scale = BounceTypography.DECK_LABEL,
                         color = if (active) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
                     )
                 }
@@ -618,7 +619,7 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
                     text = "SLIDE MARSHMALLOW",
                     centerX = dragRailRect.x + dragRailRect.w * 0.5f,
                     centerY = dragRailRect.y + dragRailRect.h * 0.5f,
-                    scale = 0.42f,
+                    scale = BounceTypography.DECK_DRAG_LABEL,
                     color = GameUiPalette.BUTTON_TEXT_DARK,
                 )
             }
@@ -630,7 +631,7 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
                     text = "< LEFT",
                     centerX = leftStepRect.x + leftStepRect.w * 0.5f,
                     centerY = leftStepRect.y + leftStepRect.h * 0.5f,
-                    scale = 0.48f,
+                    scale = BounceTypography.DECK_LABEL,
                     color = GameUiPalette.TEXT_PRIMARY,
                 )
                 GameUiPrimitives.drawCenteredText(
@@ -640,7 +641,7 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
                     text = "RIGHT >",
                     centerX = rightStepRect.x + rightStepRect.w * 0.5f,
                     centerY = rightStepRect.y + rightStepRect.h * 0.5f,
-                    scale = 0.48f,
+                    scale = BounceTypography.DECK_LABEL,
                     color = GameUiPalette.TEXT_PRIMARY,
                 )
             }
