@@ -218,7 +218,7 @@ class BounceHudAndModals(
             )
         }
 
-        // Pause button (>= 48u)
+        // Pause button (>= 48u, Tier 1 vector pause bars)
         GameUiPrimitives.drawButtonFilled(
             shapes = shapes,
             rect = hud.pauseButtonRect,
@@ -226,6 +226,7 @@ class BounceHudAndModals(
             radius = 10f,
             borderColor = GameUiPalette.BORDER_SUBTLE,
         )
+        BounceUiIcons.drawPauseIcon(shapes, hud.pauseButtonRect.centerX, hud.pauseButtonRect.centerY, GameUiPalette.TEXT_PRIMARY)
         shapes.end()
 
         // Cache formatted text values only when changed
@@ -329,16 +330,6 @@ class BounceHudAndModals(
             scale = BounceTypography.HUD_SCORE,
             color = GameUiPalette.TEXT_PRIMARY,
         )
-        GameUiPrimitives.drawCenteredText(
-            batch = batch,
-            font = sprites.font,
-            layout = layout,
-            text = "PAUSE",
-            centerX = hud.pauseButtonRect.centerX,
-            centerY = hud.pauseButtonRect.centerY,
-            scale = BounceTypography.HUD_LABEL,
-            color = GameUiPalette.TEXT_PRIMARY,
-        )
         batch.end()
     }
 
@@ -378,8 +369,11 @@ class BounceHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, m.playRect, GameUiPalette.ACCENT_SUCCESS, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, m.chaptersRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
         GameUiPrimitives.drawButtonFilled(shapes, m.howToRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawHelpIcon(shapes, m.howToRect.x + BounceUiControls.ICON_INSET_X, m.howToRect.centerY, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         GameUiPrimitives.drawButtonFilled(shapes, m.settingsRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawSettingsGearIcon(shapes, m.settingsRect.x + BounceUiControls.ICON_INSET_X, m.settingsRect.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         GameUiPrimitives.drawButtonFilled(shapes, m.aboutRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawInfoIcon(shapes, m.aboutRect.x + BounceUiControls.ICON_INSET_X, m.aboutRect.centerY, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         shapes.end()
 
         batch.begin()
@@ -439,9 +433,9 @@ class BounceHudAndModals(
         val playLabel = if (pendingRuleset == Ruleset.ARCADE_16BIT) "PLAY ARCADE" else "PLAY ${pendingRuleset.displayName}"
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, playLabel, m.playRect.centerX, m.playRect.centerY, BounceTypography.PRIMARY_CTA, GameUiPalette.BUTTON_TEXT_DARK)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "CHAPTERS (15)", m.chaptersRect.centerX, m.chaptersRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HOW TO PLAY", m.howToRect.centerX, m.howToRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", m.settingsRect.centerX, m.settingsRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT", m.aboutRect.centerX, m.aboutRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HOW TO PLAY", m.howToRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.howToRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", m.settingsRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.settingsRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT", m.aboutRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.aboutRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -483,6 +477,7 @@ class BounceHudAndModals(
             }
         }
         GameUiPrimitives.drawButtonFilled(shapes, m.backRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawBackArrowIcon(shapes, m.backRect.x + BounceUiControls.ICON_INSET_X, m.backRect.centerY, GameUiPalette.TEXT_PRIMARY, 0.86f)
         shapes.end()
 
         batch.begin()
@@ -529,7 +524,7 @@ class BounceHudAndModals(
             sprites.font,
             layout,
             "BACK",
-            m.backRect.centerX,
+            m.backRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X,
             m.backRect.centerY,
             BounceTypography.PRIMARY_CTA,
             GameUiPalette.TEXT_PRIMARY,
@@ -552,17 +547,20 @@ class BounceHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, m.resumeRect, GameUiPalette.ACCENT_PRIMARY, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, m.restartRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawRestartIcon(shapes, m.restartRect.x + BounceUiControls.ICON_INSET_X, m.restartRect.centerY, GameUiPalette.ACCENT_PRIMARY, 0.82f)
         GameUiPrimitives.drawButtonFilled(shapes, m.settingsRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawSettingsGearIcon(shapes, m.settingsRect.x + BounceUiControls.ICON_INSET_X, m.settingsRect.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         GameUiPrimitives.drawButtonFilled(shapes, m.menuRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawHomeIcon(shapes, m.menuRect.x + BounceUiControls.ICON_INSET_X, m.menuRect.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         shapes.end()
 
         batch.begin()
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PAUSED", cx, m.titleY, BounceTypography.MODAL_TITLE, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SCORE: ${engine.score}", cx, m.scoreY, BounceTypography.SUBTITLE, GameUiPalette.TEXT_SECONDARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESUME", m.resumeRect.centerX, m.resumeRect.centerY, BounceTypography.PRIMARY_CTA, GameUiPalette.BUTTON_TEXT_DARK)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESTART WAVE", m.restartRect.centerX, m.restartRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", m.settingsRect.centerX, m.settingsRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", m.menuRect.centerX, m.menuRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESTART WAVE", m.restartRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.restartRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", m.settingsRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.settingsRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", m.menuRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.menuRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -581,6 +579,7 @@ class BounceHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, m.nextRect, GameUiPalette.ACCENT_SUCCESS, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, m.menuRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawHomeIcon(shapes, m.menuRect.x + BounceUiControls.ICON_INSET_X, m.menuRect.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         shapes.end()
 
         batch.begin()
@@ -617,7 +616,7 @@ class BounceHudAndModals(
         }
         val nextLabel = if (engine.currentStageIndex + 1 >= StageCatalog.TOTAL_ARCADE_STAGES) "PLAY FINALE AGAIN" else "NEXT WAVE"
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, nextLabel, m.nextRect.centerX, m.nextRect.centerY, BounceTypography.PRIMARY_CTA, GameUiPalette.BUTTON_TEXT_DARK)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", m.menuRect.centerX, m.menuRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", m.menuRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.menuRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -645,6 +644,7 @@ class BounceHudAndModals(
         )
         GameUiPrimitives.drawButtonFilled(shapes, m.againRect, GameUiPalette.ACCENT_PRIMARY, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, m.menuRect, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawHomeIcon(shapes, m.menuRect.x + BounceUiControls.ICON_INSET_X, m.menuRect.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         shapes.end()
 
         batch.begin()
@@ -720,7 +720,7 @@ class BounceHudAndModals(
         }
 
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PLAY AGAIN", m.againRect.centerX, m.againRect.centerY, BounceTypography.PRIMARY_CTA, GameUiPalette.BUTTON_TEXT_DARK)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", m.menuRect.centerX, m.menuRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", m.menuRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.menuRect.centerY, BounceTypography.BUTTON_LABEL, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -736,6 +736,8 @@ class BounceHudAndModals(
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, m.closeXRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawCloseIcon(shapes, m.closeXRect.centerX, m.closeXRect.centerY, GameUiPalette.TEXT_PRIMARY, 0.86f)
         GameUiPrimitives.drawRoundedRectFilled(
             shapes,
             m.panelRect.x,
@@ -791,9 +793,27 @@ class BounceHudAndModals(
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, m.closeXRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawCloseIcon(shapes, m.closeXRect.centerX, m.closeXRect.centerY, GameUiPalette.TEXT_PRIMARY, 0.86f)
         drawToggleButton(shapes, m.musicRect, settings.musicEnabled)
+        BounceUiIcons.drawMusicIcon(
+            shapes, m.musicRect.x + BounceUiControls.ICON_INSET_X, m.musicRect.centerY,
+            if (settings.musicEnabled) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY,
+            muted = !settings.musicEnabled, scale = 0.80f,
+        )
         drawToggleButton(shapes, m.sfxRect, settings.sfxEnabled)
+        BounceUiIcons.drawSpeakerIcon(
+            shapes, m.sfxRect.x + BounceUiControls.ICON_INSET_X, m.sfxRect.centerY,
+            if (settings.sfxEnabled) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY,
+            muted = !settings.sfxEnabled, scale = 0.80f,
+        )
         drawToggleButton(shapes, m.hapticsRect, settings.hapticsEnabled)
+        BounceUiIcons.drawHapticsIcon(
+            shapes, m.hapticsRect.x + BounceUiControls.ICON_INSET_X, m.hapticsRect.centerY,
+            if (settings.hapticsEnabled) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY,
+            if (settings.hapticsEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.SURFACE_ELEVATED,
+            muted = !settings.hapticsEnabled, scale = 0.80f,
+        )
         for (i in 0..2) {
             val active = settings.controlPreset == presets[i]
             GameUiPrimitives.drawButtonFilled(
@@ -805,8 +825,17 @@ class BounceHudAndModals(
             )
         }
         drawToggleButton(shapes, m.motionRect, settings.reducedMotion)
+        BounceUiIcons.drawMotionIcon(
+            shapes, m.motionRect.x + BounceUiControls.ICON_INSET_X, m.motionRect.centerY,
+            if (settings.reducedMotion) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY,
+            reduced = settings.reducedMotion, scale = 0.80f,
+        )
         GameUiPrimitives.drawButtonFilled(shapes, m.resetRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.ACCENT_DANGER)
         GameUiPrimitives.drawButtonFilled(shapes, m.aboutRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawInfoIcon(
+            shapes, m.aboutRect.x + BounceUiControls.ICON_INSET_X, m.aboutRect.centerY,
+            GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, scale = 0.82f,
+        )
         GameUiPrimitives.drawButtonFilled(shapes, m.doneRect, GameUiPalette.ACCENT_PRIMARY, 10f)
         shapes.end()
 
@@ -814,9 +843,9 @@ class BounceHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", cx, m.titleY, BounceTypography.MODAL_TITLE, GameUiPalette.TEXT_PRIMARY)
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "AUDIO & FEEDBACK", m.headerX, m.audioHeaderY, BounceTypography.SECTION_HEADER, GameUiPalette.TEXT_SECONDARY)
-        drawToggleLabel(batch, m.musicRect, "MUSIC: ${if (settings.musicEnabled) "ON" else "OFF"}", settings.musicEnabled)
-        drawToggleLabel(batch, m.sfxRect, "SFX: ${if (settings.sfxEnabled) "ON" else "OFF"}", settings.sfxEnabled)
-        drawToggleLabel(batch, m.hapticsRect, "HAPTICS: ${if (settings.hapticsEnabled) "ON" else "OFF"}", settings.hapticsEnabled)
+        drawToggleLabel(batch, m.musicRect, "MUSIC: ${if (settings.musicEnabled) "ON" else "OFF"}", settings.musicEnabled, shiftX = BounceUiControls.ICON_TEXT_SHIFT_X)
+        drawToggleLabel(batch, m.sfxRect, "SFX: ${if (settings.sfxEnabled) "ON" else "OFF"}", settings.sfxEnabled, shiftX = BounceUiControls.ICON_TEXT_SHIFT_X)
+        drawToggleLabel(batch, m.hapticsRect, "HAPTICS: ${if (settings.hapticsEnabled) "ON" else "OFF"}", settings.hapticsEnabled, shiftX = BounceUiControls.ICON_TEXT_SHIFT_X)
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "TOUCH CONTROL PRESET", m.headerX, m.controlsHeaderY, BounceTypography.SECTION_HEADER, GameUiPalette.TEXT_SECONDARY)
         for (i in 0..2) {
@@ -835,9 +864,9 @@ class BounceHudAndModals(
         }
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "ACCESSIBILITY & DATA", m.headerX, m.accessHeaderY, BounceTypography.SECTION_HEADER, GameUiPalette.TEXT_SECONDARY)
-        drawToggleLabel(batch, m.motionRect, "REDUCED MOTION: ${if (settings.reducedMotion) "ON" else "OFF"}", settings.reducedMotion)
+        drawToggleLabel(batch, m.motionRect, "REDUCED MOTION: ${if (settings.reducedMotion) "ON" else "OFF"}", settings.reducedMotion, shiftX = BounceUiControls.ICON_TEXT_SHIFT_X)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESET PROGRESS", m.resetRect.centerX, m.resetRect.centerY, BounceTypography.SETTINGS_BUTTON, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT PUPPY BOUNCE", m.aboutRect.centerX, m.aboutRect.centerY, BounceTypography.SETTINGS_BUTTON, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT PUPPY BOUNCE", m.aboutRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.aboutRect.centerY, BounceTypography.SETTINGS_BUTTON, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "DONE", m.doneRect.centerX, m.doneRect.centerY, BounceTypography.PRIMARY_CTA, GameUiPalette.BUTTON_TEXT_DARK)
         batch.end()
     }
@@ -897,6 +926,8 @@ class BounceHudAndModals(
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, m.closeXRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        BounceUiIcons.drawCloseIcon(shapes, m.closeXRect.centerX, m.closeXRect.centerY, GameUiPalette.TEXT_PRIMARY, 0.86f)
         GameUiPrimitives.drawRoundedRectFilled(
             shapes,
             m.trustPillRect.x,
@@ -1048,7 +1079,7 @@ class BounceHudAndModals(
         if (activeSheet != ActiveSheet.NONE) {
             when (activeSheet) {
                 ActiveSheet.HOW_TO_PLAY -> {
-                    if (howToLayout.gotItRect.contains(ux, uy)) {
+                    if (howToLayout.gotItRect.contains(ux, uy) || howToLayout.closeXRect.contains(ux, uy)) {
                         onUiClick()
                         activeSheet = ActiveSheet.NONE
                     }
@@ -1074,7 +1105,7 @@ class BounceHudAndModals(
                             onUiClick()
                             onRateApp()
                         }
-                        aboutLayout.closeRect.contains(ux, uy) -> {
+                        aboutLayout.closeRect.contains(ux, uy) || aboutLayout.closeXRect.contains(ux, uy) -> {
                             onUiClick()
                             activeSheet = ActiveSheet.NONE
                         }
@@ -1211,7 +1242,7 @@ class BounceHudAndModals(
                 onUiClick()
                 activeSheet = ActiveSheet.ABOUT
             }
-            m.doneRect.contains(ux, uy) -> {
+            m.doneRect.contains(ux, uy) || m.closeXRect.contains(ux, uy) -> {
                 onUiClick()
                 activeSheet = ActiveSheet.NONE
             }
@@ -1237,13 +1268,13 @@ class BounceHudAndModals(
         )
     }
 
-    private fun drawToggleLabel(batch: SpriteBatch, rect: HitRect, label: String, enabled: Boolean) {
+    private fun drawToggleLabel(batch: SpriteBatch, rect: HitRect, label: String, enabled: Boolean, shiftX: Float = 0f) {
         GameUiPrimitives.drawCenteredText(
             batch = batch,
             font = sprites.font,
             layout = layout,
             text = label,
-            centerX = rect.centerX,
+            centerX = rect.centerX + shiftX,
             centerY = rect.centerY,
             scale = BounceTypography.SETTINGS_BUTTON,
             color = if (enabled) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_PRIMARY,

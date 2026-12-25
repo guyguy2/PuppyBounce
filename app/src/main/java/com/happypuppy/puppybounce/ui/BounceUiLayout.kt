@@ -126,10 +126,10 @@ class HudBarLayout(
         h = 34f,
     )
     val pauseButtonRect: HitRect = HitRect(
-        x = leftX + worldW - safeInset - 96f,
+        x = leftX + worldW - safeInset - BounceUiControls.PAUSE_BTN_W,
         y = hudY + 2f,
-        w = 96f,
-        h = 48f,
+        w = BounceUiControls.PAUSE_BTN_W,
+        h = BounceUiControls.PAUSE_BTN_H,
     )
     val scoreRightX: Float = pauseButtonRect.x - 16f
 }
@@ -279,8 +279,9 @@ class HowToPlayModalLayout(cx: Float, cy: Float) {
     val linePitch: Float = 44f
 
     val gotItRect: HitRect = HitRect(cx - 130f, card.y + 22f, 260f, 52f)
+    val closeXRect: HitRect = HitRect(card.right - 14f - BounceUiControls.CLOSE_X_SIZE, card.top - 14f - BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE)
 
-    val interactiveRects: List<HitRect> = listOf(gotItRect)
+    val interactiveRects: List<HitRect> = listOf(gotItRect, closeXRect)
 
     companion object {
         val LINES: List<String> = listOf(
@@ -317,10 +318,11 @@ class SettingsModalLayout(cx: Float, cy: Float) {
 
     val aboutRect: HitRect = HitRect(card.x + 28f, card.y + 28f, 360f, 54f)
     val doneRect: HitRect = HitRect(card.x + 404f, card.y + 28f, 360f, 54f)
+    val closeXRect: HitRect = HitRect(card.right - 14f - BounceUiControls.CLOSE_X_SIZE, card.top - 14f - BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE)
 
     val interactiveRects: List<HitRect> = listOf(musicRect, sfxRect, hapticsRect) +
         presetRects +
-        listOf(motionRect, resetRect, aboutRect, doneRect)
+        listOf(motionRect, resetRect, aboutRect, doneRect, closeXRect)
 }
 
 /** Confirm Reset sheet geometry (`580 x 290`). */
@@ -360,8 +362,9 @@ class AboutModalLayout(cx: Float, cy: Float) {
     val privacyRect: HitRect = HitRect(card.x + 32f, card.y + 96f, 270f, 50f)
     val rateRect: HitRect = HitRect(card.x + 318f, card.y + 96f, 270f, 50f)
     val closeRect: HitRect = HitRect(cx - 130f, card.y + 26f, 260f, 52f)
+    val closeXRect: HitRect = HitRect(card.right - 14f - BounceUiControls.CLOSE_X_SIZE, card.top - 14f - BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE)
 
-    val interactiveRects: List<HitRect> = listOf(privacyRect, rateRect, closeRect)
+    val interactiveRects: List<HitRect> = listOf(privacyRect, rateRect, closeRect, closeXRect)
 
     companion object {
         const val APP_NAME: String = "Puppy Bounce"

@@ -322,7 +322,6 @@ class UiTypographyAndLayoutTest {
             assertFitsInside(metrics, "HUD stage", "ENDLESS", BounceTypography.HUD_PILL, hud.stagePillRect.w, 8f)
             assertFitsInside(metrics, "HUD wide", "WIDE 6s", BounceTypography.HUD_PILL, hud.widePillRect.w, 8f)
             assertFitsInside(metrics, "HUD combo", "x5", BounceTypography.HUD_LABEL, hud.comboPillRect.w, 8f)
-            assertFitsInside(metrics, "HUD pause", "PAUSE", BounceTypography.HUD_LABEL, hud.pauseButtonRect.w, 12f)
 
             val rescuedHalfW = metrics.widthOf("15/15 PUPS", BounceTypography.HUD_LABEL) * 0.5f
             val scoreW = metrics.widthOf("999999", BounceTypography.HUD_SCORE)
