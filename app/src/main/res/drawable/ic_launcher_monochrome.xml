@@ -4,16 +4,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Flying floppy ears + joyful puppy head with transparent eye/nose cutouts (evenOdd) -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M34,63 L74,63 A5,5 0 0,1 74,73 L34,73 A5,5 0 0,1 34,63 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M38,44 C31,42 29,35 35,34 C39,33 43,36 45,39 C48,37 60,37 63,39 C65,36 69,33 73,34 C79,35 77,42 70,44 C71,52 64,60 54,60 C44,60 37,52 38,44 Z M47.5,45.5 a2.4,2.4 0 1 0 0.01,0 Z M60.5,45.5 a2.4,2.4 0 1 0 0.01,0 Z M54,50.5 a2.6,2.0 0 1 0 0.01,0 Z" />
+    <!-- Curved bounce pad + spring below -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M42,43 C42,36 47,31 54,31 C61,31 66,36 66,43 C66,49 61,54 54,54 C47,54 42,49 42,43 Z" />
+        android:pathData="M40,66 C47,63 61,63 68,66 C68,69 61,71 54,71 C47,71 40,69 40,66 Z" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M41,38 C36,40 35,48 40,51 C43,51 44,45 43,39 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M67,38 C72,40 73,48 68,51 C65,51 64,45 65,39 Z" />
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M48,74 H60" />
 </vector>
