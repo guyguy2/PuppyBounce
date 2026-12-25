@@ -20,8 +20,11 @@ import com.happypuppy.puppybounce.sim.GamePhase
 import com.happypuppy.puppybounce.sim.WorldConstants
 import com.happypuppy.puppybounce.ui.ActiveSheet
 import com.happypuppy.puppybounce.ui.AppBuildInfo
+import com.happypuppy.puppybounce.ui.BounceControlMapping
 import com.happypuppy.puppybounce.ui.BounceHudAndModals
 import com.happypuppy.puppybounce.ui.GameUiPalette
+import com.happypuppy.puppybounce.ui.PixelInsetsHolder
+import com.happypuppy.puppybounce.ui.SafeAreaInsets
 import com.happypuppy.puppybounce.ui.StartupSplashController
 
 /**
@@ -30,6 +33,7 @@ import com.happypuppy.puppybounce.ui.StartupSplashController
  */
 class PuppyBounceGdxGame(
     private val buildInfo: AppBuildInfo,
+    private val pixelInsets: PixelInsetsHolder = PixelInsetsHolder(),
     private val onOpenPrivacy: () -> Unit = {},
     private val onRateApp: () -> Unit = {},
     private val onFirstFrameRendered: () -> Unit = {},
@@ -57,6 +61,13 @@ class PuppyBounceGdxGame(
     private var firstFrameNotified = false
     private var lastPersistedPhase = GamePhase.INTRO
     private var lastPersistedScore = 0
+    private var lastScreenW = -1
+    private var lastScreenH = -1
+    private var lastInsetLeftPx = -1
+    private var lastInsetRightPx = -1
+    private var lastInsetTopPx = -1
+    private var lastInsetBottomPx = -1
+    private var cachedSafeInsets = SafeAreaInsets.ZERO
 
     override fun create() {
         worldCam = OrthographicCamera()
@@ -168,13 +179,53 @@ class PuppyBounceGdxGame(
 
     override fun resize(width: Int, height: Int) {
         worldViewport.update(width, height, true)
+        worldCam.position.set(
+            BounceControlMapping.computeCameraCenterX(),
+            worldViewport.worldHeight * 0.5f,
+            0f,
+        )
+        worldCam.update()
         uiViewport.update(width, height, true)
+        lastScreenW = -1
+    }
+
+    private fun refreshSafeInsets(): SafeAreaInsets {
+        val screenW = Gdx.graphics.width
+        val screenH = Gdx.graphics.height
+        val lPx = pixelInsets.left
+        val rPx = pixelInsets.right
+        val tPx = pixelInsets.top
+        val bPx = pixelInsets.bottom
+        if (screenW != lastScreenW ||
+            screenH != lastScreenH ||
+            lPx != lastInsetLeftPx ||
+            rPx != lastInsetRightPx ||
+            tPx != lastInsetTopPx ||
+            bPx != lastInsetBottomPx
+        ) {
+            lastScreenW = screenW
+            lastScreenH = screenH
+            lastInsetLeftPx = lPx
+            lastInsetRightPx = rPx
+            lastInsetTopPx = tPx
+            lastInsetBottomPx = bPx
+            val scaleX = if (screenW > 0) uiViewport.worldWidth / screenW.toFloat() else 0f
+            val scaleY = if (screenH > 0) uiViewport.worldHeight / screenH.toFloat() else 0f
+            cachedSafeInsets = SafeAreaInsets(
+                left = lPx * scaleX,
+                right = rPx * scaleX,
+                top = tPx * scaleY,
+                bottom = bPx * scaleY,
+            )
+        }
+        return cachedSafeInsets
     }
 
     override fun render() {
         val rawDt = Gdx.graphics.deltaTime
-        val effectiveReducedMotion = engine.progress.settings.reducedMotion ||
-            buildInfo.systemReducedMotionProvider()
+        val systemReducedMotion = buildInfo.systemReducedMotionProvider()
+        val effectiveReducedMotion = engine.progress.settings.effectiveReducedMotion(systemReducedMotion)
+        val safeInsets = refreshSafeInsets()
 
         if (splashController.isActive) {
             splashController.step(rawDt, effectiveReducedMotion)
@@ -240,6 +291,8 @@ class PuppyBounceGdxGame(
             bottomY = worldBottom,
             worldW = worldViewport.worldWidth,
             worldH = worldViewport.worldHeight,
+            effectiveReducedMotion = effectiveReducedMotion,
+            safeInsets = safeInsets,
         )
 
         uiViewport.apply()
@@ -253,6 +306,8 @@ class PuppyBounceGdxGame(
             leftX = uiLeft,
             worldW = uiViewport.worldWidth,
             worldH = uiViewport.worldHeight,
+            systemReducedMotion = systemReducedMotion,
+            safeInsets = safeInsets,
         )
 
         if (!firstFrameNotified) {

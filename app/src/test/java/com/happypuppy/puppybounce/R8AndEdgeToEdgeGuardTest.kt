@@ -68,4 +68,61 @@ class R8AndEdgeToEdgeGuardTest {
             !stylesV35Xml.contains("android:navigationBarColor"),
         )
     }
+
+    @Test
+    fun androidManifestDeclaresGameCategoryAndSmallestScreenSize() {
+        val manifestXml = File(resolveAppDir(), "src/main/AndroidManifest.xml").readText()
+        assertTrue(
+            "AndroidManifest.xml must declare android:appCategory=\"game\" for Android 16 large screens",
+            manifestXml.contains("""android:appCategory="game""""),
+        )
+        assertTrue(
+            "AndroidLauncher configChanges must include smallestScreenSize",
+            manifestXml.contains("smallestScreenSize"),
+        )
+    }
+
+    @Test
+    fun androidLauncherPrivacyPolicyUrlMatchesStoreListing() {
+        val appDir = resolveAppDir()
+        val repoRoot = if (File(appDir, "docs/store-assets/store_listing.md").exists()) {
+            appDir
+        } else {
+            appDir.parentFile ?: appDir
+        }
+        val storeListing = File(repoRoot, "docs/store-assets/store_listing.md").readText()
+        val urlRegex = Regex("""Privacy Policy URL:\*\*\s*`(https://[^`]+)`""")
+        val expectedUrl = urlRegex.find(storeListing)?.groupValues?.get(1)
+            ?: error("Could not locate Privacy Policy URL in docs/store-assets/store_listing.md")
+
+        val launcherSrc = File(
+            appDir,
+            "src/main/java/com/happypuppy/puppybounce/AndroidLauncher.kt",
+        ).readText()
+        assertTrue(
+            "AndroidLauncher.kt must reference published Privacy Policy URL $expectedUrl",
+            launcherSrc.contains(expectedUrl),
+        )
+        assertTrue(
+            "AndroidLauncher.kt must not reference dead happypuppyapps.github.io URL",
+            !launcherSrc.contains("happypuppyapps.github.io/puppy-bounce/privacy.html"),
+        )
+    }
+
+    @Test
+    fun androidLauncherCachesSystemReducedMotionInsteadOfPerFrameIpc() {
+        val launcherSrc = File(
+            resolveAppDir(),
+            "src/main/java/com/happypuppy/puppybounce/AndroidLauncher.kt",
+        ).readText()
+        assertTrue(
+            "AndroidLauncher.kt must not bind ::readSystemReducedMotion directly to systemReducedMotionProvider",
+            !launcherSrc.contains("systemReducedMotionProvider = ::readSystemReducedMotion"),
+        )
+        assertTrue(
+            "AndroidLauncher.kt must refresh cachedSystemReducedMotion in onResume()",
+            launcherSrc.contains("override fun onResume()") &&
+                launcherSrc.contains("cachedSystemReducedMotion"),
+        )
+    }
 }

@@ -1,5 +1,6 @@
 package com.happypuppy.puppybounce.ui
 
+import com.happypuppy.puppybounce.sim.GamePhase
 import com.happypuppy.puppybounce.sim.WorldConstants
 
 /**
@@ -25,6 +26,160 @@ data class HitRect(
 
     fun overlaps(other: HitRect): Boolean =
         x < other.right && right > other.x && y < other.top && top > other.y
+
+    fun expandedToMinSize(
+        minW: Float = BounceTheme.PHYSICAL_TOUCH_MIN,
+        minH: Float = BounceTheme.PHYSICAL_TOUCH_MIN,
+    ): HitRect {
+        val nw = maxOf(w, minW)
+        val nh = maxOf(h, minH)
+        return HitRect(
+            x = x - (nw - w) * 0.5f,
+            y = y - (nh - h) * 0.5f,
+            w = nw,
+            h = nh,
+        )
+    }
+}
+
+/** Display cutout and edge-gesture safe insets converted to virtual world/UI units. */
+data class SafeAreaInsets(
+    val left: Float = 0f,
+    val right: Float = 0f,
+    val top: Float = 0f,
+    val bottom: Float = 0f,
+) {
+    companion object {
+        val ZERO = SafeAreaInsets()
+    }
+}
+
+/** Thread-safe zero-allocation holder for raw Android display cutout/gesture pixel insets. */
+class PixelInsetsHolder {
+    @Volatile var left: Int = 0
+    @Volatile var right: Int = 0
+    @Volatile var top: Int = 0
+    @Volatile var bottom: Int = 0
+}
+
+/**
+ * Pure-Kotlin bottom control deck geometry and touch-mapping math shared by
+ * BounceWorldRenderer, BounceInputController, and JVM unit tests.
+ */
+class DeckLayout(
+    leftX: Float,
+    worldW: Float,
+    safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+) {
+    val safeLeft: Float = maxOf(16f, safeInsets.left)
+    val safeRight: Float = maxOf(16f, safeInsets.right)
+    val contentLeft: Float = leftX + safeLeft
+    val contentRight: Float = leftX + worldW - safeRight
+    val usableW: Float = (contentRight - contentLeft).coerceAtLeast(320f)
+
+    val laneTapVisualRects: List<HitRect>
+    val laneTapHitRects: List<HitRect>
+    val leftStepVisualRect: HitRect
+    val leftStepHitRect: HitRect
+    val rightStepVisualRect: HitRect
+    val rightStepHitRect: HitRect
+    val dragRailVisualRect: HitRect
+    val dragRailHitRect: HitRect
+
+    init {
+        val gap = 10f
+        val padW = (usableW - gap * 2f) / 3f
+        laneTapVisualRects = List(3) { i ->
+            HitRect(
+                x = contentLeft + i * (padW + gap),
+                y = 4f,
+                w = padW,
+                h = 56f,
+            )
+        }
+        laneTapHitRects = List(3) { i ->
+            HitRect(
+                x = contentLeft + i * (padW + gap),
+                y = 0f,
+                w = padW,
+                h = WorldConstants.DECK_TOP_Y,
+            )
+        }
+
+        val stepMarginL = maxOf(20f, safeInsets.left)
+        val stepMarginR = maxOf(20f, safeInsets.right)
+        leftStepVisualRect = HitRect(x = leftX + stepMarginL, y = 4f, w = BounceControlMapping.STEP_BTN_W, h = 56f)
+        leftStepHitRect = HitRect(x = leftX + stepMarginL, y = 0f, w = BounceControlMapping.STEP_BTN_W, h = WorldConstants.DECK_TOP_Y)
+        rightStepVisualRect = HitRect(
+            x = leftX + worldW - stepMarginR - BounceControlMapping.STEP_BTN_W,
+            y = 4f,
+            w = BounceControlMapping.STEP_BTN_W,
+            h = 56f,
+        )
+        rightStepHitRect = HitRect(
+            x = leftX + worldW - stepMarginR - BounceControlMapping.STEP_BTN_W,
+            y = 0f,
+            w = BounceControlMapping.STEP_BTN_W,
+            h = WorldConstants.DECK_TOP_Y,
+        )
+
+        // Align the Direct Drag rail 1:1 beneath COL_X[0]..COL_X[2] so knob center matches marshmallowX
+        val halfKnob = BounceControlMapping.DECK_KNOB_W * 0.5f
+        val railLeft = (WorldConstants.COL_X[0] - halfKnob).coerceAtLeast(contentLeft)
+        val railRight = (WorldConstants.COL_X[2] + halfKnob).coerceAtMost(contentRight)
+        val railW = (railRight - railLeft).coerceAtLeast(200f)
+        dragRailVisualRect = HitRect(x = railLeft, y = 4f, w = railW, h = 56f)
+        dragRailHitRect = HitRect(x = railLeft, y = 0f, w = railW, h = WorldConstants.DECK_TOP_Y)
+    }
+}
+
+object BounceControlMapping {
+    const val DECK_KNOB_W: Float = 96f
+    const val STEP_BTN_W: Float = 148f
+    private const val LR_DEADZONE_HALF_W: Float = 48f
+
+    fun computeCameraCenterX(): Float = WorldConstants.VIRTUAL_W * 0.5f
+
+    fun computeWorldLeft(worldW: Float): Float = computeCameraCenterX() - worldW * 0.5f
+
+    fun shouldRenderTitleModal(phase: GamePhase, isRevealingUnderlying: Boolean): Boolean =
+        phase == GamePhase.READY || (phase == GamePhase.INTRO && isRevealingUnderlying)
+
+    fun laneForTap(worldX: Float, worldY: Float, deck: DeckLayout): Int {
+        if (worldY <= WorldConstants.DECK_TOP_Y) {
+            for (i in 0..2) {
+                if (deck.laneTapHitRects[i].contains(worldX, worldY)) return i
+            }
+            val mid01 = (deck.laneTapHitRects[0].right + deck.laneTapHitRects[1].x) * 0.5f
+            val mid12 = (deck.laneTapHitRects[1].right + deck.laneTapHitRects[2].x) * 0.5f
+            return when {
+                worldX < mid01 -> 0
+                worldX < mid12 -> 1
+                else -> 2
+            }
+        }
+        val mid01 = (WorldConstants.COL_X[0] + WorldConstants.COL_X[1]) * 0.5f
+        val mid12 = (WorldConstants.COL_X[1] + WorldConstants.COL_X[2]) * 0.5f
+        return when {
+            worldX < mid01 -> 0
+            worldX < mid12 -> 1
+            else -> 2
+        }
+    }
+
+    fun directDragTargetX(worldX: Float): Float =
+        worldX.coerceIn(WorldConstants.COL_X[0], WorldConstants.COL_X[2])
+
+    fun leftRightStepDelta(worldX: Float, worldY: Float, deck: DeckLayout): Int {
+        if (deck.leftStepHitRect.contains(worldX, worldY)) return -1
+        if (deck.rightStepHitRect.contains(worldX, worldY)) return 1
+        val centerX = computeCameraCenterX()
+        return when {
+            worldX < centerX - LR_DEADZONE_HALF_W -> -1
+            worldX > centerX + LR_DEADZONE_HALF_W -> 1
+            else -> 0
+        }
+    }
 }
 
 /**
@@ -93,18 +248,26 @@ object BounceTypography {
     )
 }
 
-/** Top HUD bar geometry for a given viewport span and nap pillow count. */
+/** Top HUD bar geometry for a given viewport span, height, safe insets, and nap pillow count. */
 class HudBarLayout(
     leftX: Float,
     worldW: Float,
     maxNapPillows: Int,
+    worldH: Float = WorldConstants.VIRTUAL_H,
+    safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
 ) {
-    val hudY: Float = WorldConstants.HUD_BOTTOM_Y
     val hudH: Float = WorldConstants.HUD_HEIGHT
+    val hudTop: Float = worldH - safeInsets.top
+    val hudY: Float = hudTop - hudH
+    val hudBackgroundH: Float = worldH - hudY
     val centerY: Float = hudY + hudH * 0.5f
-    val safeInset: Float = 24f
+    val safeInsetLeft: Float = maxOf(24f, safeInsets.left)
+    val safeInsetRight: Float = maxOf(24f, safeInsets.right)
+    val contentLeft: Float = leftX + safeInsetLeft
+    val contentRight: Float = leftX + worldW - safeInsetRight
+    val contentW: Float = (contentRight - contentLeft).coerceAtLeast(1f)
 
-    val pillowsStartX: Float = leftX + safeInset
+    val pillowsStartX: Float = contentLeft
     val pillowsPitch: Float = 30f
     val stagePillRect: HitRect = HitRect(
         x = pillowsStartX + maxNapPillows * pillowsPitch + 10f,
@@ -118,20 +281,32 @@ class HudBarLayout(
         w = 94f,
         h = 34f,
     )
-    val rescuedCenterX: Float = leftX + worldW * 0.49f
-    val comboPillRect: HitRect = HitRect(
-        x = leftX + worldW * 0.58f,
-        y = hudY + 9f,
-        w = 56f,
-        h = 34f,
-    )
     val pauseButtonRect: HitRect = HitRect(
-        x = leftX + worldW - safeInset - BounceUiControls.PAUSE_BTN_W,
+        x = contentRight - BounceUiControls.PAUSE_BTN_W,
         y = hudY + 2f,
         w = BounceUiControls.PAUSE_BTN_W,
         h = BounceUiControls.PAUSE_BTN_H,
     )
+    val pauseHitRect: HitRect = HitRect(
+        x = pauseButtonRect.x,
+        y = (hudTop - BounceTheme.PHYSICAL_TOUCH_MIN).coerceAtMost(pauseButtonRect.y),
+        w = maxOf(pauseButtonRect.w, BounceTheme.PHYSICAL_TOUCH_MIN),
+        h = BounceTheme.PHYSICAL_TOUCH_MIN,
+    )
     val scoreRightX: Float = pauseButtonRect.x - 16f
+    val rescuedCenterX: Float = maxOf(
+        contentLeft + contentW * 0.49f,
+        widePillRect.right + 74f,
+    )
+    val comboPillRect: HitRect = HitRect(
+        x = maxOf(
+            contentLeft + contentW * 0.58f,
+            rescuedCenterX + 68f,
+        ),
+        y = hudY + 9f,
+        w = 56f,
+        h = 34f,
+    )
 }
 
 /** Title screen modal geometry (`660 x 444`). */
@@ -152,13 +327,20 @@ class TitleModalLayout(cx: Float, cy: Float) {
         val tabY = card.y + 260f
         List(3) { i -> HitRect(startX + i * (tabW + tabGap), tabY, tabW, 50f) }
     }
+    val rulesetHitRects: List<HitRect> = rulesetRects.map { it.expandedToMinSize() }
 
     val statsPillRect: HitRect = HitRect(cx - 210f, card.y + 212f, 420f, 34f)
     val playRect: HitRect = HitRect(cx - 190f, card.y + 144f, 380f, 54f)
-    val chaptersRect: HitRect = HitRect(card.x + 28f, card.y + 82f, 294f, 50f)
-    val howToRect: HitRect = HitRect(card.x + 338f, card.y + 82f, 294f, 50f)
-    val settingsRect: HitRect = HitRect(card.x + 28f, card.y + 20f, 294f, 50f)
-    val aboutRect: HitRect = HitRect(card.x + 338f, card.y + 20f, 294f, 50f)
+    val chaptersRect: HitRect = HitRect(card.x + 28f, card.y + 80f, 294f, 50f)
+    val howToRect: HitRect = HitRect(card.x + 338f, card.y + 80f, 294f, 50f)
+    val settingsRect: HitRect = HitRect(card.x + 28f, card.y + 16f, 294f, 50f)
+    val aboutRect: HitRect = HitRect(card.x + 338f, card.y + 16f, 294f, 50f)
+
+    val playHitRect: HitRect = playRect.expandedToMinSize()
+    val chaptersHitRect: HitRect = chaptersRect.expandedToMinSize()
+    val howToHitRect: HitRect = howToRect.expandedToMinSize()
+    val settingsHitRect: HitRect = settingsRect.expandedToMinSize()
+    val aboutHitRect: HitRect = aboutRect.expandedToMinSize()
 
     val interactiveRects: List<HitRect> = rulesetRects + listOf(
         playRect,
@@ -166,6 +348,14 @@ class TitleModalLayout(cx: Float, cy: Float) {
         howToRect,
         settingsRect,
         aboutRect,
+    )
+
+    val interactiveHitRects: List<HitRect> = rulesetHitRects + listOf(
+        playHitRect,
+        chaptersHitRect,
+        howToHitRect,
+        settingsHitRect,
+        aboutHitRect,
     )
 
     companion object {
@@ -177,8 +367,8 @@ class TitleModalLayout(cx: Float, cy: Float) {
 class StageSelectModalLayout(cx: Float, cy: Float) {
     val card: HitRect = HitRect(cx - 380f, cy - 234f, 760f, 468f)
     val titleY: Float = card.y + 428f
-    val rowStartY: Float = card.y + 344f
-    val rowPitch: Float = 62f
+    val rowStartY: Float = card.y + 346f
+    val rowPitch: Float = 64f
 
     val chapterLabelRects: List<HitRect> = List(5) { ch ->
         val ry = rowStartY - ch * rowPitch
@@ -192,10 +382,13 @@ class StageSelectModalLayout(cx: Float, cy: Float) {
         val ry = rowStartY - ch * rowPitch
         HitRect(card.x + 408f + w * 112f, ry, 100f, 50f)
     }
+    val stageButtonHitRects: List<HitRect> = stageButtons.map { it.expandedToMinSize() }
 
-    val backRect: HitRect = HitRect(cx - 104f, card.y + 20f, 208f, 52f)
+    val backRect: HitRect = HitRect(cx - 104f, card.y + 18f, 208f, 52f)
+    val backHitRect: HitRect = backRect.expandedToMinSize()
 
     val interactiveRects: List<HitRect> = stageButtons + listOf(backRect)
+    val interactiveHitRects: List<HitRect> = stageButtonHitRects + listOf(backHitRect)
 
     companion object {
         val CHAPTER_TITLES: List<String> = listOf(
@@ -219,7 +412,13 @@ class PausedModalLayout(cx: Float, cy: Float) {
     val settingsRect: HitRect = HitRect(cx - 170f, card.y + 88f, 340f, 50f)
     val menuRect: HitRect = HitRect(cx - 170f, card.y + 24f, 340f, 50f)
 
+    val resumeHitRect: HitRect = resumeRect.expandedToMinSize()
+    val restartHitRect: HitRect = restartRect.expandedToMinSize()
+    val settingsHitRect: HitRect = settingsRect.expandedToMinSize()
+    val menuHitRect: HitRect = menuRect.expandedToMinSize()
+
     val interactiveRects: List<HitRect> = listOf(resumeRect, restartRect, settingsRect, menuRect)
+    val interactiveHitRects: List<HitRect> = listOf(resumeHitRect, restartHitRect, settingsHitRect, menuHitRect)
 }
 
 /** Stage Clear modal geometry (`620 x 380`). */
@@ -240,7 +439,11 @@ class StageClearModalLayout(cx: Float, cy: Float) {
     val nextRect: HitRect = HitRect(cx - 190f, card.y + 94f, 380f, 54f)
     val menuRect: HitRect = HitRect(cx - 190f, card.y + 28f, 380f, 50f)
 
+    val nextHitRect: HitRect = nextRect.expandedToMinSize()
+    val menuHitRect: HitRect = menuRect.expandedToMinSize()
+
     val interactiveRects: List<HitRect> = listOf(nextRect, menuRect)
+    val interactiveHitRects: List<HitRect> = listOf(nextHitRect, menuHitRect)
 }
 
 /** Naptime Over modal geometry (`640 x 440`). */
@@ -260,7 +463,11 @@ class NaptimeOverModalLayout(cx: Float, cy: Float) {
     val againRect: HitRect = HitRect(cx - 180f, card.y + 92f, 360f, 54f)
     val menuRect: HitRect = HitRect(cx - 180f, card.y + 26f, 360f, 50f)
 
+    val againHitRect: HitRect = againRect.expandedToMinSize()
+    val menuHitRect: HitRect = menuRect.expandedToMinSize()
+
     val interactiveRects: List<HitRect> = listOf(againRect, menuRect)
+    val interactiveHitRects: List<HitRect> = listOf(againHitRect, menuHitRect)
 
     companion object {
         const val TITLE: String = "NAPTIME! GREAT BOUNCING!"
@@ -281,7 +488,16 @@ class HowToPlayModalLayout(cx: Float, cy: Float) {
     val gotItRect: HitRect = HitRect(cx - 130f, card.y + 22f, 260f, 52f)
     val closeXRect: HitRect = HitRect(card.right - 14f - BounceUiControls.CLOSE_X_SIZE, card.top - 14f - BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE)
 
+    val gotItHitRect: HitRect = gotItRect.expandedToMinSize()
+    val closeXHitRect: HitRect = HitRect(
+        card.right - BounceTheme.PHYSICAL_TOUCH_MIN,
+        card.top - BounceTheme.PHYSICAL_TOUCH_MIN,
+        BounceTheme.PHYSICAL_TOUCH_MIN,
+        BounceTheme.PHYSICAL_TOUCH_MIN,
+    )
+
     val interactiveRects: List<HitRect> = listOf(gotItRect, closeXRect)
+    val interactiveHitRects: List<HitRect> = listOf(gotItHitRect, closeXHitRect)
 
     companion object {
         val LINES: List<String> = listOf(
@@ -320,9 +536,28 @@ class SettingsModalLayout(cx: Float, cy: Float) {
     val doneRect: HitRect = HitRect(card.x + 404f, card.y + 28f, 360f, 54f)
     val closeXRect: HitRect = HitRect(card.right - 14f - BounceUiControls.CLOSE_X_SIZE, card.top - 14f - BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE)
 
+    val musicHitRect: HitRect = musicRect.expandedToMinSize()
+    val sfxHitRect: HitRect = sfxRect.expandedToMinSize()
+    val hapticsHitRect: HitRect = hapticsRect.expandedToMinSize()
+    val presetHitRects: List<HitRect> = presetRects.map { it.expandedToMinSize() }
+    val motionHitRect: HitRect = motionRect.expandedToMinSize()
+    val resetHitRect: HitRect = resetRect.expandedToMinSize()
+    val aboutHitRect: HitRect = aboutRect.expandedToMinSize()
+    val doneHitRect: HitRect = doneRect.expandedToMinSize()
+    val closeXHitRect: HitRect = HitRect(
+        card.right - BounceTheme.PHYSICAL_TOUCH_MIN,
+        card.top - BounceTheme.PHYSICAL_TOUCH_MIN,
+        BounceTheme.PHYSICAL_TOUCH_MIN,
+        BounceTheme.PHYSICAL_TOUCH_MIN,
+    )
+
     val interactiveRects: List<HitRect> = listOf(musicRect, sfxRect, hapticsRect) +
         presetRects +
         listOf(motionRect, resetRect, aboutRect, doneRect, closeXRect)
+
+    val interactiveHitRects: List<HitRect> = listOf(musicHitRect, sfxHitRect, hapticsHitRect) +
+        presetHitRects +
+        listOf(motionHitRect, resetHitRect, aboutHitRect, doneHitRect, closeXHitRect)
 }
 
 /** Confirm Reset sheet geometry (`580 x 290`). */
@@ -336,7 +571,11 @@ class ConfirmResetModalLayout(cx: Float, cy: Float) {
     val cancelRect: HitRect = HitRect(card.x + 28f, card.y + 32f, 254f, 54f)
     val resetRect: HitRect = HitRect(card.x + 298f, card.y + 32f, 254f, 54f)
 
+    val cancelHitRect: HitRect = cancelRect.expandedToMinSize()
+    val resetHitRect: HitRect = resetRect.expandedToMinSize()
+
     val interactiveRects: List<HitRect> = listOf(cancelRect, resetRect)
+    val interactiveHitRects: List<HitRect> = listOf(cancelHitRect, resetHitRect)
 
     companion object {
         const val TITLE: String = "RESET PROGRESS?"
@@ -364,7 +603,18 @@ class AboutModalLayout(cx: Float, cy: Float) {
     val closeRect: HitRect = HitRect(cx - 130f, card.y + 26f, 260f, 52f)
     val closeXRect: HitRect = HitRect(card.right - 14f - BounceUiControls.CLOSE_X_SIZE, card.top - 14f - BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE, BounceUiControls.CLOSE_X_SIZE)
 
+    val privacyHitRect: HitRect = privacyRect.expandedToMinSize()
+    val rateHitRect: HitRect = rateRect.expandedToMinSize()
+    val closeHitRect: HitRect = closeRect.expandedToMinSize()
+    val closeXHitRect: HitRect = HitRect(
+        card.right - BounceTheme.PHYSICAL_TOUCH_MIN,
+        card.top - BounceTheme.PHYSICAL_TOUCH_MIN,
+        BounceTheme.PHYSICAL_TOUCH_MIN,
+        BounceTheme.PHYSICAL_TOUCH_MIN,
+    )
+
     val interactiveRects: List<HitRect> = listOf(privacyRect, rateRect, closeRect, closeXRect)
+    val interactiveHitRects: List<HitRect> = listOf(privacyHitRect, rateHitRect, closeHitRect, closeXHitRect)
 
     companion object {
         const val APP_NAME: String = "Puppy Bounce"

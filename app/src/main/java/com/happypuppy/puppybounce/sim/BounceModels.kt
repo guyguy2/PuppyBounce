@@ -188,7 +188,10 @@ data class BounceSettings(
     val hapticsEnabled: Boolean = true,
     val controlPreset: ControlPreset = ControlPreset.THREE_LANE_TAP,
     val reducedMotion: Boolean = false,
-)
+) {
+    fun effectiveReducedMotion(systemReducedMotion: Boolean): Boolean =
+        reducedMotion || systemReducedMotion
+}
 
 data class BounceProgress(
     val arcadeHighScore: Int = 0,

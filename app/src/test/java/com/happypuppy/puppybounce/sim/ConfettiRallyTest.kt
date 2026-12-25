@@ -202,4 +202,27 @@ class ConfettiRallyTest {
         assertEquals(GamePhase.PLAYING, engine.phase)
         assertTrue(engine.totalRescuedInRun >= 12)
     }
+
+    @Test
+    fun `clearing Stage 15 finale and advancing replays Stage 15 instead of wrapping to Stage 1`() {
+        val finaleIndex = StageCatalog.TOTAL_ARCADE_STAGES - 1
+        val engine = BounceEngine(seed = 9012L)
+        engine.startNewRun(Ruleset.ARCADE_16BIT, startStageIndex = finaleIndex, seed = 9012L)
+
+        for (step in 0 until 9000) {
+            autoTrackNextCatch(engine)
+            engine.update(WorldConstants.FIXED_STEP)
+            if (engine.phase == GamePhase.STAGE_CLEAR) break
+        }
+        assertEquals(GamePhase.STAGE_CLEAR, engine.phase)
+        assertEquals(finaleIndex, engine.currentStageIndex)
+
+        engine.advanceToNextWave()
+        assertEquals(GamePhase.PLAYING, engine.phase)
+        assertEquals(
+            "PLAY FINALE AGAIN CTA must replay Stage 15 (index $finaleIndex), not wrap to Stage 1",
+            finaleIndex,
+            engine.currentStageIndex,
+        )
+    }
 }

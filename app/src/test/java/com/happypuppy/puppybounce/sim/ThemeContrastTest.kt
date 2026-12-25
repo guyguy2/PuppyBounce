@@ -56,7 +56,33 @@ class ThemeContrastTest {
     @Test
     fun `touch minimum and spacing constants uphold Android accessibility floor`() {
         assertTrue(BounceTheme.TOUCH_MIN >= 48f)
+        assertTrue(BounceTheme.PHYSICAL_TOUCH_MIN >= 64f)
         assertTrue(BounceTheme.SPACE_SM >= 8f)
         assertEquals(52f, WorldConstants.HUD_HEIGHT, 0.01f)
+    }
+
+    @Test
+    fun `control deck text and fill pairs meet WCAG 4_5 to 1 contrast`() {
+        val activePadContrast = BounceTheme.contrastRatio(
+            BounceTheme.TEXT_PRIMARY_HEX,
+            BounceTheme.DECK_PAD_ACTIVE_HEX,
+        )
+        val inactivePadPrimary = BounceTheme.contrastRatio(
+            BounceTheme.TEXT_PRIMARY_HEX,
+            BounceTheme.DECK_PAD_HEX,
+        )
+        val inactivePadSecondary = BounceTheme.contrastRatio(
+            BounceTheme.TEXT_SECONDARY_HEX,
+            BounceTheme.DECK_PAD_HEX,
+        )
+        val dragKnobContrast = BounceTheme.contrastRatio(
+            BounceTheme.BUTTON_TEXT_DARK_HEX,
+            BounceTheme.ACCENT_PRIMARY_HEX,
+        )
+
+        assertTrue("active deck pad text contrast $activePadContrast < 4.5", activePadContrast >= 4.5)
+        assertTrue("inactive deck pad primary contrast $inactivePadPrimary < 4.5", inactivePadPrimary >= 4.5)
+        assertTrue("inactive deck pad secondary contrast $inactivePadSecondary < 4.5", inactivePadSecondary >= 4.5)
+        assertTrue("drag knob text contrast $dragKnobContrast < 4.5", dragKnobContrast >= 4.5)
     }
 }

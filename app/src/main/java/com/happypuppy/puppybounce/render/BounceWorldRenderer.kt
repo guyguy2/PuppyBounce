@@ -12,11 +12,14 @@ import com.happypuppy.puppybounce.sim.ControlPreset
 import com.happypuppy.puppybounce.sim.CushionPhase
 import com.happypuppy.puppybounce.sim.FlyerKind
 import com.happypuppy.puppybounce.sim.GamePhase
+import com.happypuppy.puppybounce.sim.MutableArcSample
 import com.happypuppy.puppybounce.sim.WorldConstants
+import com.happypuppy.puppybounce.ui.BounceControlMapping
 import com.happypuppy.puppybounce.ui.BounceTypography
+import com.happypuppy.puppybounce.ui.DeckLayout
 import com.happypuppy.puppybounce.ui.GameUiPalette
 import com.happypuppy.puppybounce.ui.GameUiPrimitives
-import com.happypuppy.puppybounce.ui.HitRect
+import com.happypuppy.puppybounce.ui.SafeAreaInsets
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -62,22 +65,20 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
     private val layout = GlyphLayout()
 
     private val scratchColor = Color()
+    private val scratchArcSample = MutableArcSample()
     private val meadowStripColor = Color(0.08f, 0.24f, 0.14f, 0.88f)
     private val meadowGrassTop = Color(0.18f, 0.45f, 0.24f, 0.94f)
-    private val deckBgColor = Color(0.055f, 0.082f, 0.145f, 0.96f)
-    private val deckPadColor = Color(0.11f, 0.16f, 0.28f, 0.96f)
-    private val deckPadActive = Color(0.13f, 0.52f, 0.66f, 0.95f)
     private val ringColor = Color(0.13f, 0.83f, 0.93f, 0.7f)
     private val dotArcColor = Color(0.97f, 0.98f, 0.99f, 0.35f)
     private val wideBoneGlow = Color(0.96f, 0.72f, 0.12f, 0.45f)
 
-    // Pre-computed deck hit rects exposed for BounceInputController
-    val laneTapRects = Array(3) { HitRect() }
-    var leftStepRect = HitRect()
-        private set
-    var rightStepRect = HitRect()
-        private set
-    var dragRailRect = HitRect()
+    // Cached deck layout rebuilt only when viewport bounds or safe insets change (zero-GC render)
+    private var lastDeckLeftX = Float.NaN
+    private var lastDeckWorldW = Float.NaN
+    private var lastDeckSafeLeft = Float.NaN
+    private var lastDeckSafeRight = Float.NaN
+    private var lastDragKnobCenterX = WorldConstants.COL_X[1]
+    var deckLayout: DeckLayout = DeckLayout(0f, WorldConstants.VIRTUAL_W)
         private set
 
     private var animTime = 0f
@@ -198,21 +199,22 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
         slot.color.set(color)
     }
 
-    fun updateDeckLayout(leftX: Float, worldW: Float) {
-        val margin = 16f
-        val gap = 10f
-        val padW = (worldW - margin * 2f - gap * 2f) / 3f
-        for (i in 0..2) {
-            laneTapRects[i] = HitRect(
-                x = leftX + margin + i * (padW + gap),
-                y = 6f,
-                w = padW,
-                h = 52f,
-            )
+    fun updateDeckLayout(
+        leftX: Float,
+        worldW: Float,
+        safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
+    ) {
+        if (leftX != lastDeckLeftX ||
+            worldW != lastDeckWorldW ||
+            safeInsets.left != lastDeckSafeLeft ||
+            safeInsets.right != lastDeckSafeRight
+        ) {
+            lastDeckLeftX = leftX
+            lastDeckWorldW = worldW
+            lastDeckSafeLeft = safeInsets.left
+            lastDeckSafeRight = safeInsets.right
+            deckLayout = DeckLayout(leftX, worldW, safeInsets)
         }
-        leftStepRect = HitRect(x = leftX + 20f, y = 6f, w = 136f, h = 52f)
-        rightStepRect = HitRect(x = leftX + worldW - 156f, y = 6f, w = 136f, h = 52f)
-        dragRailRect = HitRect(x = leftX + 180f, y = 6f, w = (worldW - 360f).coerceAtLeast(320f), h = 52f)
     }
 
     fun render(
@@ -223,9 +225,11 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        effectiveReducedMotion: Boolean = engine.progress.settings.reducedMotion,
+        safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
     ) {
-        updateDeckLayout(leftX, worldW)
-        val reducedMotion = engine.progress.settings.reducedMotion
+        updateDeckLayout(leftX, worldW, safeInsets)
+        val reducedMotion = effectiveReducedMotion
         val chapter = engine.stageConfig.chapter
 
         // 1. Cover-aspect backdrop
@@ -234,7 +238,7 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
         batch.end()
 
         // 2. Ambient sky overlay + meadow floor strip + dotted trajectory guides + cushion target rings
-        backdropRenderer.renderAmbientOverlay(shapes, chapter, worldW, reducedMotion)
+        backdropRenderer.renderAmbientOverlay(shapes, chapter, leftX, worldW, reducedMotion)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -252,9 +256,9 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
                 if (!f.active || f.targetColumn !in 0..2) continue
                 for (step in 1..4) {
                     val sampleT = (f.arcElapsed + step * 0.14f).coerceAtMost(f.arcDuration)
-                    val pt = ArcPhysics.evaluatePosition(f.startX, f.startY, f.vx, f.vy0, sampleT)
-                    if (pt.y > WorldConstants.CATCH_Y) {
-                        shapes.circle(pt.x, pt.y, 2.5f, 8)
+                    ArcPhysics.evaluatePositionInto(f.startX, f.startY, f.vx, f.vy0, sampleT, scratchArcSample)
+                    if (scratchArcSample.y > WorldConstants.CATCH_Y) {
+                        shapes.circle(scratchArcSample.x, scratchArcSample.y, 2.5f, 8)
                     }
                 }
             }
@@ -524,7 +528,8 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
         leftX: Float,
         worldW: Float,
     ) {
-        shapes.color = deckBgColor
+        val deck = deckLayout
+        shapes.color = GameUiPalette.DECK_BG
         shapes.rect(leftX, 0f, worldW, WorldConstants.DECK_TOP_Y)
         shapes.color = GameUiPalette.BORDER_SUBTLE
         shapes.rect(leftX, WorldConstants.DECK_TOP_Y - 2f, worldW, 2f)
@@ -533,36 +538,38 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
             ControlPreset.THREE_LANE_TAP -> {
                 for (i in 0..2) {
                     val active = engine.activeColumn == i
-                    val r = laneTapRects[i]
+                    val r = deck.laneTapVisualRects[i]
                     GameUiPrimitives.drawButtonFilled(
                         shapes = shapes,
                         rect = r,
-                        bg = if (active) deckPadActive else deckPadColor,
+                        bg = if (active) GameUiPalette.DECK_PAD_ACTIVE else GameUiPalette.DECK_PAD,
                         radius = 12f,
                         borderColor = if (active) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE,
                     )
                 }
             }
             ControlPreset.DIRECT_DRAG -> {
+                val rail = deck.dragRailVisualRect
                 GameUiPrimitives.drawRoundedRectFilled(
                     shapes,
-                    dragRailRect.x,
-                    dragRailRect.y + 10f,
-                    dragRailRect.w,
+                    rail.x,
+                    rail.y + 12f,
+                    rail.w,
                     32f,
                     16f,
-                    deckPadColor,
+                    GameUiPalette.DECK_PAD,
                 )
                 val norm = ((engine.marshmallowX - WorldConstants.COL_X[0]) /
                     (WorldConstants.COL_X[2] - WorldConstants.COL_X[0])).coerceIn(0f, 1f)
-                val knobW = 96f
-                val knobX = dragRailRect.x + norm * (dragRailRect.w - knobW)
+                val knobW = BounceControlMapping.DECK_KNOB_W
+                val knobX = rail.x + norm * (rail.w - knobW)
+                lastDragKnobCenterX = knobX + knobW * 0.5f
                 GameUiPrimitives.drawRoundedRectFilled(
                     shapes,
                     knobX,
-                    dragRailRect.y + 4f,
+                    rail.y + 4f,
                     knobW,
-                    44f,
+                    48f,
                     14f,
                     GameUiPalette.ACCENT_PRIMARY,
                 )
@@ -570,21 +577,22 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
             ControlPreset.LEFT_RIGHT_BUTTONS -> {
                 GameUiPrimitives.drawButtonFilled(
                     shapes,
-                    leftStepRect,
-                    deckPadColor,
+                    deck.leftStepVisualRect,
+                    GameUiPalette.DECK_PAD,
                     radius = 12f,
                     borderColor = GameUiPalette.ACCENT_PRIMARY,
                 )
                 GameUiPrimitives.drawButtonFilled(
                     shapes,
-                    rightStepRect,
-                    deckPadColor,
+                    deck.rightStepVisualRect,
+                    GameUiPalette.DECK_PAD,
                     radius = 12f,
                     borderColor = GameUiPalette.ACCENT_PRIMARY,
                 )
-                // Center 3-dot station indicator
+                // Center 3-dot station indicator aligned with centered world camera
+                val centerX = BounceControlMapping.computeCameraCenterX()
                 for (i in 0..2) {
-                    val cx = WorldConstants.VIRT_CENTER_X + (i - 1) * 42f
+                    val cx = centerX + (i - 1) * 42f
                     shapes.color = if (engine.activeColumn == i) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE
                     shapes.circle(cx, 32f, if (engine.activeColumn == i) 9f else 6f, 16)
                 }
@@ -593,32 +601,33 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
     }
 
     private fun drawControlDeckLabels(batch: SpriteBatch, engine: BounceEngine) {
+        val deck = deckLayout
         when (engine.progress.settings.controlPreset) {
             ControlPreset.THREE_LANE_TAP -> {
-                val labels = arrayOf("1  LEFT", "2  CENTER", "3  RIGHT")
                 for (i in 0..2) {
-                    val r = laneTapRects[i]
+                    val r = deck.laneTapVisualRects[i]
                     val active = engine.activeColumn == i
                     GameUiPrimitives.drawCenteredText(
                         batch = batch,
                         font = sprites.font,
                         layout = layout,
-                        text = labels[i],
-                        centerX = r.x + r.w * 0.5f,
-                        centerY = r.y + r.h * 0.5f,
+                        text = LANE_LABELS[i],
+                        centerX = r.centerX,
+                        centerY = r.centerY,
                         scale = BounceTypography.DECK_LABEL,
                         color = if (active) GameUiPalette.TEXT_PRIMARY else GameUiPalette.TEXT_SECONDARY,
                     )
                 }
             }
             ControlPreset.DIRECT_DRAG -> {
+                val rail = deck.dragRailVisualRect
                 GameUiPrimitives.drawCenteredText(
                     batch = batch,
                     font = sprites.font,
                     layout = layout,
-                    text = "SLIDE MARSHMALLOW",
-                    centerX = dragRailRect.x + dragRailRect.w * 0.5f,
-                    centerY = dragRailRect.y + dragRailRect.h * 0.5f,
+                    text = DRAG_KNOB_LABEL,
+                    centerX = lastDragKnobCenterX,
+                    centerY = rail.centerY,
                     scale = BounceTypography.DECK_DRAG_LABEL,
                     color = GameUiPalette.BUTTON_TEXT_DARK,
                 )
@@ -629,8 +638,8 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
                     font = sprites.font,
                     layout = layout,
                     text = "< LEFT",
-                    centerX = leftStepRect.x + leftStepRect.w * 0.5f,
-                    centerY = leftStepRect.y + leftStepRect.h * 0.5f,
+                    centerX = deck.leftStepVisualRect.centerX,
+                    centerY = deck.leftStepVisualRect.centerY,
                     scale = BounceTypography.DECK_LABEL,
                     color = GameUiPalette.TEXT_PRIMARY,
                 )
@@ -639,8 +648,8 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
                     font = sprites.font,
                     layout = layout,
                     text = "RIGHT >",
-                    centerX = rightStepRect.x + rightStepRect.w * 0.5f,
-                    centerY = rightStepRect.y + rightStepRect.h * 0.5f,
+                    centerX = deck.rightStepVisualRect.centerX,
+                    centerY = deck.rightStepVisualRect.centerY,
                     scale = BounceTypography.DECK_LABEL,
                     color = GameUiPalette.TEXT_PRIMARY,
                 )
@@ -659,6 +668,8 @@ class BounceWorldRenderer(private val sprites: BounceSprites) {
         batch.draw(tex, centerX - drawW * 0.5f, bottomY, drawW, targetH)
     }
 
-    private val WorldConstants.VIRT_CENTER_X: Float
-        get() = VIRTUAL_W * 0.5f
+    companion object {
+        private val LANE_LABELS = arrayOf("1  LEFT", "2  CENTER", "3  RIGHT")
+        const val DRAG_KNOB_LABEL = "SLIDE"
+    }
 }

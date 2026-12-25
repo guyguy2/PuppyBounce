@@ -25,6 +25,10 @@ object BounceTheme {
     const val ACCENT_DANGER_HEX = "#FB7185"
     const val ACCENT_SUCCESS_HEX = "#34D399"
 
+    const val DECK_BG_HEX = "#0E1525"
+    const val DECK_PAD_HEX = "#1C2947"
+    const val DECK_PAD_ACTIVE_HEX = "#15607A"
+
     const val SPACE_XS = 4f
     const val SPACE_SM = 8f
     const val SPACE_MD = 12f
@@ -35,6 +39,7 @@ object BounceTheme {
     const val RADIUS_MD = 12f
     const val RADIUS_LG = 16f
     const val TOUCH_MIN = 48f
+    const val PHYSICAL_TOUCH_MIN = 64f
 
     fun relativeLuminance(hex: String): Double {
         val clean = hex.removePrefix("#")

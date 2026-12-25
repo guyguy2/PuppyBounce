@@ -45,6 +45,7 @@ class MeadowBackdropRenderer(private val sprites: BounceSprites) {
     fun renderAmbientOverlay(
         shapes: ShapeRenderer,
         chapter: Int,
+        leftX: Float,
         worldW: Float,
         reducedMotion: Boolean,
     ) {
@@ -55,7 +56,7 @@ class MeadowBackdropRenderer(private val sprites: BounceSprites) {
             // Warm glowing fireflies for Starlight Barn
             for (i in 0 until 12) {
                 val seed = i * 1.37f
-                val fx = ((seed * 197f + ambientTime * (10f + (i % 3) * 4f)) % (worldW - 80f)) + 40f
+                val fx = leftX + ((seed * 197f + ambientTime * (10f + (i % 3) * 4f)) % (worldW - 80f)) + 40f
                 val fy = 170f + (i * 29f % 260f) + sin(ambientTime * 2.1f + seed) * 14f
                 val pulse = 0.35f + 0.45f * (0.5f + 0.5f * sin(ambientTime * 3.4f + seed))
                 fireflyColor.a = pulse
@@ -66,7 +67,7 @@ class MeadowBackdropRenderer(private val sprites: BounceSprites) {
             // Subtle drifting sky wisps
             shapes.color = cloudColor
             for (i in 0 until 4) {
-                val cx = ((i * 270f + ambientTime * (7f + i * 2f)) % (worldW + 180f)) - 90f
+                val cx = leftX + ((i * 270f + ambientTime * (7f + i * 2f)) % (worldW + 180f)) - 90f
                 val cy = 415f + (i % 2) * 38f
                 shapes.ellipse(cx, cy, 84f, 18f, 16)
             }

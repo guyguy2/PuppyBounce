@@ -66,17 +66,22 @@ class BounceHudAndModals(
     private var cachedRescuedVal = -1
     private var cachedTargetVal = -1
     private var cachedRescuedText = "0/6 PUPS"
+    private var cachedStageRuleset: Ruleset? = null
+    private var cachedStageChapter = -1
+    private var cachedStageWave = -1
     private var cachedStageKey = ""
     private var cachedWideSec = -1
     private var cachedWideText = ""
     private var cachedComboVal = -1
     private var cachedComboText = ""
 
-    // Cached layout geometry rebuilt only when viewport dimensions or pillow count change (zero-GC render)
+    // Cached layout geometry rebuilt only when viewport dimensions, safe insets, or pillow count change (zero-GC render)
     private var layoutLeftX = Float.NaN
     private var layoutWorldW = Float.NaN
     private var layoutWorldH = Float.NaN
     private var layoutMaxPillows = -1
+    private var layoutSafeInsets = SafeAreaInsets.ZERO
+    private var lastSystemReducedMotion = buildInfo.systemReducedMotion
 
     private var hudLayout = HudBarLayout(0f, WorldConstants.VIRTUAL_W, WorldConstants.ARCADE_MAX_NAP_PILLOWS)
     private var titleLayout = TitleModalLayout(WorldConstants.VIRTUAL_W * 0.5f, WorldConstants.VIRTUAL_H * 0.5f)
@@ -92,6 +97,12 @@ class BounceHudAndModals(
     val pauseButtonRect: HitRect
         get() = hudLayout.pauseButtonRect
 
+    val pauseHitRect: HitRect
+        get() = hudLayout.pauseHitRect
+
+    val hudBottomY: Float
+        get() = hudLayout.hudY
+
     fun closeSheet() {
         activeSheet = ActiveSheet.NONE
     }
@@ -100,15 +111,22 @@ class BounceHudAndModals(
         onSkipSplash()
     }
 
-    private fun ensureLayouts(leftX: Float, worldW: Float, worldH: Float, maxNapPillows: Int) {
+    private fun ensureLayouts(
+        leftX: Float,
+        worldW: Float,
+        worldH: Float,
+        maxNapPillows: Int,
+        safeInsets: SafeAreaInsets,
+    ) {
         if (leftX != layoutLeftX || worldW != layoutWorldW || worldH != layoutWorldH) {
             layoutLeftX = leftX
             layoutWorldW = worldW
             layoutWorldH = worldH
             layoutMaxPillows = maxNapPillows
+            layoutSafeInsets = safeInsets
             val cx = leftX + worldW * 0.5f
             val cy = worldH * 0.5f
-            hudLayout = HudBarLayout(leftX, worldW, maxNapPillows)
+            hudLayout = HudBarLayout(leftX, worldW, maxNapPillows, worldH, safeInsets)
             titleLayout = TitleModalLayout(cx, cy)
             stageSelectLayout = StageSelectModalLayout(cx, cy)
             pausedLayout = PausedModalLayout(cx, cy)
@@ -118,9 +136,10 @@ class BounceHudAndModals(
             settingsLayout = SettingsModalLayout(cx, cy)
             confirmResetLayout = ConfirmResetModalLayout(cx, cy)
             aboutLayout = AboutModalLayout(cx, cy)
-        } else if (maxNapPillows != layoutMaxPillows) {
+        } else if (maxNapPillows != layoutMaxPillows || safeInsets != layoutSafeInsets) {
             layoutMaxPillows = maxNapPillows
-            hudLayout = HudBarLayout(leftX, worldW, maxNapPillows)
+            layoutSafeInsets = safeInsets
+            hudLayout = HudBarLayout(leftX, worldW, maxNapPillows, worldH, safeInsets)
         }
     }
 
@@ -131,9 +150,12 @@ class BounceHudAndModals(
         leftX: Float,
         worldW: Float,
         worldH: Float,
+        systemReducedMotion: Boolean = buildInfo.systemReducedMotionProvider(),
+        safeInsets: SafeAreaInsets = SafeAreaInsets.ZERO,
     ) {
         val engine = engineProvider()
-        ensureLayouts(leftX, worldW, worldH, engine.maxNapPillows)
+        lastSystemReducedMotion = systemReducedMotion
+        ensureLayouts(leftX, worldW, worldH, engine.maxNapPillows, safeInsets)
         val cx = leftX + worldW * 0.5f
 
         if (engine.phase == GamePhase.PLAYING || engine.phase == GamePhase.PAUSED) {
@@ -142,21 +164,21 @@ class BounceHudAndModals(
 
         if (activeSheet != ActiveSheet.NONE) {
             when (activeSheet) {
-                ActiveSheet.HOW_TO_PLAY -> renderHowToPlaySheet(batch, shapes, cx, worldW, worldH)
-                ActiveSheet.SETTINGS -> renderSettingsSheet(batch, shapes, engine, cx, worldW, worldH)
-                ActiveSheet.CONFIRM_RESET -> renderConfirmResetSheet(batch, shapes, cx, worldW, worldH)
-                ActiveSheet.ABOUT -> renderAboutSheet(batch, shapes, cx, worldW, worldH)
+                ActiveSheet.HOW_TO_PLAY -> renderHowToPlaySheet(batch, shapes, cx, leftX, worldW, worldH)
+                ActiveSheet.SETTINGS -> renderSettingsSheet(batch, shapes, engine, cx, leftX, worldW, worldH, systemReducedMotion)
+                ActiveSheet.CONFIRM_RESET -> renderConfirmResetSheet(batch, shapes, cx, leftX, worldW, worldH)
+                ActiveSheet.ABOUT -> renderAboutSheet(batch, shapes, cx, leftX, worldW, worldH)
                 ActiveSheet.NONE -> Unit
             }
         } else {
-            when (engine.phase) {
-                GamePhase.INTRO -> Unit
-                GamePhase.READY -> renderTitleModal(batch, shapes, engine, cx, worldW, worldH)
-                GamePhase.STAGE_SELECT -> renderStageSelectModal(batch, shapes, engine, cx, worldW, worldH)
-                GamePhase.PAUSED -> renderPausedModal(batch, shapes, engine, cx, worldW, worldH)
-                GamePhase.STAGE_CLEAR -> renderStageClearModal(batch, shapes, engine, cx, worldW, worldH)
-                GamePhase.NAPTIME_OVER -> renderNaptimeOverModal(batch, shapes, engine, cx, worldW, worldH)
-                GamePhase.PLAYING -> Unit
+            when {
+                BounceControlMapping.shouldRenderTitleModal(engine.phase, splash.isRevealingUnderlying) ->
+                    renderTitleModal(batch, shapes, engine, cx, leftX, worldW, worldH)
+                engine.phase == GamePhase.STAGE_SELECT -> renderStageSelectModal(batch, shapes, engine, cx, leftX, worldW, worldH)
+                engine.phase == GamePhase.PAUSED -> renderPausedModal(batch, shapes, engine, cx, leftX, worldW, worldH)
+                engine.phase == GamePhase.STAGE_CLEAR -> renderStageClearModal(batch, shapes, engine, cx, leftX, worldW, worldH)
+                engine.phase == GamePhase.NAPTIME_OVER -> renderNaptimeOverModal(batch, shapes, engine, cx, leftX, worldW, worldH)
+                else -> Unit
             }
         }
 
@@ -177,7 +199,7 @@ class BounceHudAndModals(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = GameUiPalette.SURFACE_HUD
-        shapes.rect(leftX, hud.hudY, worldW, hud.hudH)
+        shapes.rect(leftX, hud.hudY, worldW, hud.hudBackgroundH)
         shapes.color = GameUiPalette.BORDER_SUBTLE
         shapes.rect(leftX, hud.hudY, worldW, 2f)
 
@@ -244,13 +266,21 @@ class BounceHudAndModals(
                 "${engine.totalRescuedInRun} PUPS"
             }
         }
-        val stageKey = when (engine.ruleset) {
-            Ruleset.ARCADE_16BIT -> "C${engine.stageConfig.chapter}-W${engine.stageConfig.waveInChapter}"
-            Ruleset.CLASSIC_1984 -> "CLASSIC"
-            Ruleset.ENDLESS_MEADOW -> "ENDLESS"
-        }
-        if (stageKey != cachedStageKey) {
-            cachedStageKey = stageKey
+        val curRuleset = engine.ruleset
+        val curChapter = engine.stageConfig.chapter
+        val curWave = engine.stageConfig.waveInChapter
+        if (curRuleset != cachedStageRuleset ||
+            curChapter != cachedStageChapter ||
+            curWave != cachedStageWave
+        ) {
+            cachedStageRuleset = curRuleset
+            cachedStageChapter = curChapter
+            cachedStageWave = curWave
+            cachedStageKey = when (curRuleset) {
+                Ruleset.ARCADE_16BIT -> "C$curChapter-W$curWave"
+                Ruleset.CLASSIC_1984 -> "CLASSIC"
+                Ruleset.ENDLESS_MEADOW -> "ENDLESS"
+            }
         }
         val wideSec = ceil(engine.wideBoneTimer).toInt()
         if (wideSec != cachedWideSec) {
@@ -276,7 +306,7 @@ class BounceHudAndModals(
             batch,
             sprites.font,
             layout,
-            stageKey,
+            cachedStageKey,
             hud.stagePillRect.centerX,
             hud.stagePillRect.centerY,
             BounceTypography.HUD_PILL,
@@ -338,11 +368,12 @@ class BounceHudAndModals(
         shapes: ShapeRenderer,
         engine: BounceEngine,
         cx: Float,
+        leftX: Float,
         worldW: Float,
         worldH: Float,
     ) {
         val m = titleLayout
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY, leftX)
 
         val rulesets = Ruleset.entries
         GameUiPrimitives.enableAlphaBlend()
@@ -444,11 +475,12 @@ class BounceHudAndModals(
         shapes: ShapeRenderer,
         engine: BounceEngine,
         cx: Float,
+        leftX: Float,
         worldW: Float,
         worldH: Float,
     ) {
         val m = stageSelectLayout
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY, leftX)
 
         val unlocked = engine.progress.highestUnlockedStage
         GameUiPrimitives.enableAlphaBlend()
@@ -537,11 +569,12 @@ class BounceHudAndModals(
         shapes: ShapeRenderer,
         engine: BounceEngine,
         cx: Float,
+        leftX: Float,
         worldW: Float,
         worldH: Float,
     ) {
         val m = pausedLayout
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY, leftX)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -569,11 +602,12 @@ class BounceHudAndModals(
         shapes: ShapeRenderer,
         engine: BounceEngine,
         cx: Float,
+        leftX: Float,
         worldW: Float,
         worldH: Float,
     ) {
         val m = stageClearLayout
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_SUCCESS, leftX)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -625,11 +659,12 @@ class BounceHudAndModals(
         shapes: ShapeRenderer,
         engine: BounceEngine,
         cx: Float,
+        leftX: Float,
         worldW: Float,
         worldH: Float,
     ) {
         val m = naptimeLayout
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_WARN, leftX)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -728,11 +763,12 @@ class BounceHudAndModals(
         batch: SpriteBatch,
         shapes: ShapeRenderer,
         cx: Float,
+        leftX: Float,
         worldW: Float,
         worldH: Float,
     ) {
         val m = howToLayout
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY, leftX)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -782,13 +818,16 @@ class BounceHudAndModals(
         shapes: ShapeRenderer,
         engine: BounceEngine,
         cx: Float,
+        leftX: Float,
         worldW: Float,
         worldH: Float,
+        systemReducedMotion: Boolean,
     ) {
         val m = settingsLayout
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY, leftX)
 
         val settings = engine.progress.settings
+        val effectiveMotion = settings.effectiveReducedMotion(systemReducedMotion)
         val presets = ControlPreset.entries
 
         GameUiPrimitives.enableAlphaBlend()
@@ -824,11 +863,11 @@ class BounceHudAndModals(
                 if (active) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.BORDER_SUBTLE,
             )
         }
-        drawToggleButton(shapes, m.motionRect, settings.reducedMotion)
+        drawToggleButton(shapes, m.motionRect, effectiveMotion)
         BounceUiIcons.drawMotionIcon(
             shapes, m.motionRect.x + BounceUiControls.ICON_INSET_X, m.motionRect.centerY,
-            if (settings.reducedMotion) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY,
-            reduced = settings.reducedMotion, scale = 0.80f,
+            if (effectiveMotion) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY,
+            reduced = effectiveMotion, scale = 0.80f,
         )
         GameUiPrimitives.drawButtonFilled(shapes, m.resetRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.ACCENT_DANGER)
         GameUiPrimitives.drawButtonFilled(shapes, m.aboutRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
@@ -864,7 +903,12 @@ class BounceHudAndModals(
         }
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "ACCESSIBILITY & DATA", m.headerX, m.accessHeaderY, BounceTypography.SECTION_HEADER, GameUiPalette.TEXT_SECONDARY)
-        drawToggleLabel(batch, m.motionRect, "REDUCED MOTION: ${if (settings.reducedMotion) "ON" else "OFF"}", settings.reducedMotion, shiftX = BounceUiControls.ICON_TEXT_SHIFT_X)
+        val motionLabel = when {
+            systemReducedMotion -> "REDUCED MOTION: SYSTEM"
+            settings.reducedMotion -> "REDUCED MOTION: ON"
+            else -> "REDUCED MOTION: OFF"
+        }
+        drawToggleLabel(batch, m.motionRect, motionLabel, effectiveMotion, shiftX = BounceUiControls.ICON_TEXT_SHIFT_X)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESET PROGRESS", m.resetRect.centerX, m.resetRect.centerY, BounceTypography.SETTINGS_BUTTON, GameUiPalette.ACCENT_DANGER)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT PUPPY BOUNCE", m.aboutRect.centerX + BounceUiControls.ICON_TEXT_SHIFT_X, m.aboutRect.centerY, BounceTypography.SETTINGS_BUTTON, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "DONE", m.doneRect.centerX, m.doneRect.centerY, BounceTypography.PRIMARY_CTA, GameUiPalette.BUTTON_TEXT_DARK)
@@ -875,11 +919,12 @@ class BounceHudAndModals(
         batch: SpriteBatch,
         shapes: ShapeRenderer,
         cx: Float,
+        leftX: Float,
         worldW: Float,
         worldH: Float,
     ) {
         val m = confirmResetLayout
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_DANGER, leftX)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -918,11 +963,12 @@ class BounceHudAndModals(
         batch: SpriteBatch,
         shapes: ShapeRenderer,
         cx: Float,
+        leftX: Float,
         worldW: Float,
         worldH: Float,
     ) {
         val m = aboutLayout
-        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawModalBackdropAndCard(shapes, worldW, worldH, m.card, GameUiPalette.ACCENT_PRIMARY, leftX)
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -1079,17 +1125,17 @@ class BounceHudAndModals(
         if (activeSheet != ActiveSheet.NONE) {
             when (activeSheet) {
                 ActiveSheet.HOW_TO_PLAY -> {
-                    if (howToLayout.gotItRect.contains(ux, uy) || howToLayout.closeXRect.contains(ux, uy)) {
+                    if (howToLayout.gotItHitRect.contains(ux, uy) || howToLayout.closeXHitRect.contains(ux, uy)) {
                         onUiClick()
                         activeSheet = ActiveSheet.NONE
                     }
                 }
                 ActiveSheet.SETTINGS -> handleSettingsTouch(ux, uy, engine)
                 ActiveSheet.CONFIRM_RESET -> {
-                    if (confirmResetLayout.cancelRect.contains(ux, uy)) {
+                    if (confirmResetLayout.cancelHitRect.contains(ux, uy)) {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
-                    } else if (confirmResetLayout.resetRect.contains(ux, uy)) {
+                    } else if (confirmResetLayout.resetHitRect.contains(ux, uy)) {
                         onUiClick()
                         onResetProgress()
                         activeSheet = ActiveSheet.SETTINGS
@@ -1097,15 +1143,15 @@ class BounceHudAndModals(
                 }
                 ActiveSheet.ABOUT -> {
                     when {
-                        aboutLayout.privacyRect.contains(ux, uy) -> {
+                        aboutLayout.privacyHitRect.contains(ux, uy) -> {
                             onUiClick()
                             onOpenPrivacy()
                         }
-                        aboutLayout.rateRect.contains(ux, uy) -> {
+                        aboutLayout.rateHitRect.contains(ux, uy) -> {
                             onUiClick()
                             onRateApp()
                         }
-                        aboutLayout.closeRect.contains(ux, uy) || aboutLayout.closeXRect.contains(ux, uy) -> {
+                        aboutLayout.closeHitRect.contains(ux, uy) || aboutLayout.closeXHitRect.contains(ux, uy) -> {
                             onUiClick()
                             activeSheet = ActiveSheet.NONE
                         }
@@ -1119,44 +1165,44 @@ class BounceHudAndModals(
         when (engine.phase) {
             GamePhase.READY -> {
                 for (i in 0..2) {
-                    if (titleLayout.rulesetRects[i].contains(ux, uy)) {
+                    if (titleLayout.rulesetHitRects[i].contains(ux, uy)) {
                         onUiClick()
                         pendingRuleset = Ruleset.entries[i]
                         return true
                     }
                 }
                 when {
-                    titleLayout.playRect.contains(ux, uy) -> {
+                    titleLayout.playHitRect.contains(ux, uy) -> {
                         onUiClick()
                         onStartRun(pendingRuleset, 0)
                     }
-                    titleLayout.chaptersRect.contains(ux, uy) -> {
+                    titleLayout.chaptersHitRect.contains(ux, uy) -> {
                         onUiClick()
                         onOpenStageSelect()
                     }
-                    titleLayout.howToRect.contains(ux, uy) -> {
+                    titleLayout.howToHitRect.contains(ux, uy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.HOW_TO_PLAY
                     }
-                    titleLayout.settingsRect.contains(ux, uy) -> {
+                    titleLayout.settingsHitRect.contains(ux, uy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
-                    titleLayout.aboutRect.contains(ux, uy) -> {
+                    titleLayout.aboutHitRect.contains(ux, uy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.ABOUT
                     }
                 }
             }
             GamePhase.STAGE_SELECT -> {
-                if (stageSelectLayout.backRect.contains(ux, uy)) {
+                if (stageSelectLayout.backHitRect.contains(ux, uy)) {
                     onUiClick()
                     onReturnToTitle()
                     return true
                 }
                 val unlocked = engine.progress.highestUnlockedStage
-                for (idx in stageSelectLayout.stageButtons.indices) {
-                    if ((idx + 1) <= unlocked && stageSelectLayout.stageButtons[idx].contains(ux, uy)) {
+                for (idx in stageSelectLayout.stageButtonHitRects.indices) {
+                    if ((idx + 1) <= unlocked && stageSelectLayout.stageButtonHitRects[idx].contains(ux, uy)) {
                         onUiClick()
                         pendingRuleset = Ruleset.ARCADE_16BIT
                         onStartRun(Ruleset.ARCADE_16BIT, idx)
@@ -1166,19 +1212,19 @@ class BounceHudAndModals(
             }
             GamePhase.PAUSED -> {
                 when {
-                    pausedLayout.resumeRect.contains(ux, uy) -> {
+                    pausedLayout.resumeHitRect.contains(ux, uy) -> {
                         onUiClick()
                         onResumeGame()
                     }
-                    pausedLayout.restartRect.contains(ux, uy) -> {
+                    pausedLayout.restartHitRect.contains(ux, uy) -> {
                         onUiClick()
                         onRestartRun()
                     }
-                    pausedLayout.settingsRect.contains(ux, uy) -> {
+                    pausedLayout.settingsHitRect.contains(ux, uy) -> {
                         onUiClick()
                         activeSheet = ActiveSheet.SETTINGS
                     }
-                    pausedLayout.menuRect.contains(ux, uy) -> {
+                    pausedLayout.menuHitRect.contains(ux, uy) -> {
                         onUiClick()
                         onReturnToTitle()
                     }
@@ -1186,11 +1232,11 @@ class BounceHudAndModals(
             }
             GamePhase.STAGE_CLEAR -> {
                 when {
-                    stageClearLayout.nextRect.contains(ux, uy) -> {
+                    stageClearLayout.nextHitRect.contains(ux, uy) -> {
                         onUiClick()
                         onAdvanceWave()
                     }
-                    stageClearLayout.menuRect.contains(ux, uy) -> {
+                    stageClearLayout.menuHitRect.contains(ux, uy) -> {
                         onUiClick()
                         onReturnToTitle()
                     }
@@ -1198,11 +1244,11 @@ class BounceHudAndModals(
             }
             GamePhase.NAPTIME_OVER -> {
                 when {
-                    naptimeLayout.againRect.contains(ux, uy) -> {
+                    naptimeLayout.againHitRect.contains(ux, uy) -> {
                         onUiClick()
                         onRestartRun()
                     }
-                    naptimeLayout.menuRect.contains(ux, uy) -> {
+                    naptimeLayout.menuHitRect.contains(ux, uy) -> {
                         onUiClick()
                         onReturnToTitle()
                     }
@@ -1217,38 +1263,40 @@ class BounceHudAndModals(
         val cur = engine.progress.settings
         val m = settingsLayout
         when {
-            m.musicRect.contains(ux, uy) -> {
+            m.musicHitRect.contains(ux, uy) -> {
                 onUiClick()
                 onUpdateSettings(cur.copy(musicEnabled = !cur.musicEnabled))
             }
-            m.sfxRect.contains(ux, uy) -> {
+            m.sfxHitRect.contains(ux, uy) -> {
                 val next = cur.copy(sfxEnabled = !cur.sfxEnabled)
                 onUpdateSettings(next)
                 if (next.sfxEnabled) onUiClick()
             }
-            m.hapticsRect.contains(ux, uy) -> {
+            m.hapticsHitRect.contains(ux, uy) -> {
                 onUiClick()
                 onUpdateSettings(cur.copy(hapticsEnabled = !cur.hapticsEnabled))
             }
-            m.motionRect.contains(ux, uy) -> {
-                onUiClick()
-                onUpdateSettings(cur.copy(reducedMotion = !cur.reducedMotion))
+            m.motionHitRect.contains(ux, uy) -> {
+                if (!lastSystemReducedMotion) {
+                    onUiClick()
+                    onUpdateSettings(cur.copy(reducedMotion = !cur.reducedMotion))
+                }
             }
-            m.resetRect.contains(ux, uy) -> {
+            m.resetHitRect.contains(ux, uy) -> {
                 onUiClick()
                 activeSheet = ActiveSheet.CONFIRM_RESET
             }
-            m.aboutRect.contains(ux, uy) -> {
+            m.aboutHitRect.contains(ux, uy) -> {
                 onUiClick()
                 activeSheet = ActiveSheet.ABOUT
             }
-            m.doneRect.contains(ux, uy) || m.closeXRect.contains(ux, uy) -> {
+            m.doneHitRect.contains(ux, uy) || m.closeXHitRect.contains(ux, uy) -> {
                 onUiClick()
                 activeSheet = ActiveSheet.NONE
             }
             else -> {
                 for (i in 0..2) {
-                    if (m.presetRects[i].contains(ux, uy)) {
+                    if (m.presetHitRects[i].contains(ux, uy)) {
                         onUiClick()
                         onUpdateSettings(cur.copy(controlPreset = ControlPreset.entries[i]))
                         return

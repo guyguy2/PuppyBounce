@@ -105,6 +105,7 @@ class UiIconControlsTest {
         assertIconClearsText("SFX: OFF", BounceTypography.SETTINGS_BUTTON, settings.sfxRect)
         assertIconClearsText("HAPTICS: OFF", BounceTypography.SETTINGS_BUTTON, settings.hapticsRect)
         assertIconClearsText("REDUCED MOTION: OFF", BounceTypography.SETTINGS_BUTTON, settings.motionRect)
+        assertIconClearsText("REDUCED MOTION: SYSTEM", BounceTypography.SETTINGS_BUTTON, settings.motionRect)
         assertIconClearsText("ABOUT PUPPY BOUNCE", BounceTypography.SETTINGS_BUTTON, settings.aboutRect)
 
         val title = TitleModalLayout(cx, cy)

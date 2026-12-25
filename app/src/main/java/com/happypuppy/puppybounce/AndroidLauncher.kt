@@ -15,10 +15,14 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
 import com.happypuppy.puppybounce.ui.AppBuildInfo
+import com.happypuppy.puppybounce.ui.PixelInsetsHolder
 
 class AndroidLauncher : AndroidApplication() {
     @Volatile
     private var firstFrameRendered: Boolean = false
+    @Volatile
+    private var cachedSystemReducedMotion: Boolean = false
+    private val pixelInsets = PixelInsetsHolder()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -27,6 +31,7 @@ class AndroidLauncher : AndroidApplication() {
             !firstFrameRendered && (SystemClock.uptimeMillis() - splashStartMs) < SPLASH_MAX_HOLD_MS
         }
         super.onCreate(savedInstanceState)
+        cachedSystemReducedMotion = readSystemReducedMotion()
         configureEdgeToEdgeSystemBars()
         val config = AndroidApplicationConfiguration().apply {
             useAccelerometer = false
@@ -36,12 +41,20 @@ class AndroidLauncher : AndroidApplication() {
         initialize(
             PuppyBounceGdxGame(
                 buildInfo = readBuildInfo(),
+                pixelInsets = pixelInsets,
                 onOpenPrivacy = { openPrivacyPolicy() },
                 onRateApp = { openPlayStore() },
                 onFirstFrameRendered = { firstFrameRendered = true },
             ),
             config,
         )
+        attachWindowInsetsListener()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cachedSystemReducedMotion = readSystemReducedMotion()
+        window.decorView.requestApplyInsets()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -76,11 +89,39 @@ class AndroidLauncher : AndroidApplication() {
         }
     }
 
+    private fun attachWindowInsetsListener() {
+        val decorView = window.decorView
+        decorView.setOnApplyWindowInsetsListener { view, insets ->
+            updateSafePixelInsets(insets)
+            view.onApplyWindowInsets(insets)
+        }
+        decorView.rootWindowInsets?.let { updateSafePixelInsets(it) }
+        decorView.requestApplyInsets()
+    }
+
+    private fun updateSafePixelInsets(insets: WindowInsets) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val cutout = insets.getInsets(WindowInsets.Type.displayCutout())
+            val gestures = insets.getInsets(WindowInsets.Type.systemGestures())
+            pixelInsets.left = maxOf(cutout.left, gestures.left)
+            pixelInsets.right = maxOf(cutout.right, gestures.right)
+            pixelInsets.top = cutout.top
+            pixelInsets.bottom = cutout.bottom
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val cutout = insets.displayCutout
+            pixelInsets.left = cutout?.safeInsetLeft ?: 0
+            pixelInsets.right = cutout?.safeInsetRight ?: 0
+            pixelInsets.top = cutout?.safeInsetTop ?: 0
+            pixelInsets.bottom = cutout?.safeInsetBottom ?: 0
+        }
+    }
+
     private fun openPrivacyPolicy() {
         runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
             val webIntent = Intent(
                 Intent.ACTION_VIEW,
-                Uri.parse("https://happypuppyapps.github.io/puppy-bounce/privacy.html"),
+                Uri.parse(PRIVACY_POLICY_URL),
             ).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -135,8 +176,8 @@ class AndroidLauncher : AndroidApplication() {
         return AppBuildInfo(
             versionName = vName,
             versionCode = vCode,
-            systemReducedMotion = readSystemReducedMotion(),
-            systemReducedMotionProvider = ::readSystemReducedMotion,
+            systemReducedMotion = cachedSystemReducedMotion,
+            systemReducedMotionProvider = { cachedSystemReducedMotion },
         )
     }
 
@@ -155,5 +196,6 @@ class AndroidLauncher : AndroidApplication() {
 
     companion object {
         private const val SPLASH_MAX_HOLD_MS = 1_200L
+        private const val PRIVACY_POLICY_URL = "https://guyguy2.github.io/PuppyBounce/privacy.html"
     }
 }

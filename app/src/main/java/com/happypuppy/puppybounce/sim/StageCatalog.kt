@@ -9,6 +9,8 @@ object StageCatalog {
 
     private val ch1Breeds = listOf(PuppyBreed.BISCUIT, PuppyBreed.FLUFFY)
     private val ch2Breeds = listOf(PuppyBreed.BISCUIT, PuppyBreed.FLUFFY, PuppyBreed.CORGI)
+    private val classicBreeds = listOf(PuppyBreed.BISCUIT)
+    private val allWindows = listOf(0, 1, 2)
     private val allBreeds = listOf(
         PuppyBreed.BISCUIT,
         PuppyBreed.FLUFFY,
@@ -39,16 +41,10 @@ object StageCatalog {
         StageConfig(15, 5, 3, "Cloudtop Carnival", "bg_cloudtop_carnival", 20, 3, 1.38f, 0.88f, allBreeds, listOf(0, 1, 2), true),
     )
 
-    fun stageAt(indexZeroBased: Int): StageConfig {
-        val clamped = indexZeroBased.coerceIn(0, stages.lastIndex)
-        return stages[clamped]
-    }
-
-    fun classicConfig(rescuedCount: Int): StageConfig {
-        val tier = (rescuedCount / 10).coerceIn(0, 8)
+    private val classicConfigs: Array<StageConfig> = Array(9) { tier ->
         val speed = 1.05f + tier * 0.055f
         val interval = (1.65f - tier * 0.10f).coerceAtLeast(0.82f)
-        return StageConfig(
+        StageConfig(
             stageNumber = tier + 1,
             chapter = 1,
             waveInChapter = tier + 1,
@@ -58,14 +54,13 @@ object StageCatalog {
             rallyVolleys = 0,
             speedMultiplier = speed,
             baseSpawnInterval = interval,
-            allowedBreeds = listOf(PuppyBreed.BISCUIT),
-            allowedWindows = listOf(0, 1, 2),
+            allowedBreeds = classicBreeds,
+            allowedWindows = allWindows,
             boneEnabled = false,
         )
     }
 
-    fun endlessConfig(rescuedCount: Int): StageConfig {
-        val tier = (rescuedCount / 12).coerceIn(0, 8)
+    private val endlessConfigs: Array<StageConfig> = Array(9) { tier ->
         val chapter = (tier % 5) + 1
         val backdrop = when (chapter) {
             1 -> "bg_treehouse_yard"
@@ -76,7 +71,7 @@ object StageCatalog {
         }
         val speed = 1.00f + tier * 0.045f
         val interval = (1.85f - tier * 0.11f).coerceAtLeast(0.86f)
-        return StageConfig(
+        StageConfig(
             stageNumber = tier + 1,
             chapter = chapter,
             waveInChapter = 1,
@@ -87,8 +82,23 @@ object StageCatalog {
             speedMultiplier = speed,
             baseSpawnInterval = interval,
             allowedBreeds = allBreeds,
-            allowedWindows = listOf(0, 1, 2),
+            allowedWindows = allWindows,
             boneEnabled = true,
         )
+    }
+
+    fun stageAt(indexZeroBased: Int): StageConfig {
+        val clamped = indexZeroBased.coerceIn(0, stages.lastIndex)
+        return stages[clamped]
+    }
+
+    fun classicConfig(rescuedCount: Int): StageConfig {
+        val tier = (rescuedCount / 10).coerceIn(0, classicConfigs.lastIndex)
+        return classicConfigs[tier]
+    }
+
+    fun endlessConfig(rescuedCount: Int): StageConfig {
+        val tier = (rescuedCount / 12).coerceIn(0, endlessConfigs.lastIndex)
+        return endlessConfigs[tier]
     }
 }

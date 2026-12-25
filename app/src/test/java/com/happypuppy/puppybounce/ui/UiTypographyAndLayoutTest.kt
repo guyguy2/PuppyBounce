@@ -186,6 +186,7 @@ class UiTypographyAndLayoutTest {
             assertFitsInside(metrics, "Preset ${ControlPreset.entries[i]}", ControlPreset.entries[i].label, BounceTypography.SETTINGS_BUTTON, m.presetRects[i].w, 16f)
         }
         assertFitsInside(metrics, "Motion toggle", "REDUCED MOTION: OFF", BounceTypography.SETTINGS_BUTTON, m.motionRect.w, 16f)
+        assertFitsInside(metrics, "Motion system", "REDUCED MOTION: SYSTEM", BounceTypography.SETTINGS_BUTTON, m.motionRect.w, 16f)
         assertFitsInside(metrics, "Reset btn", "RESET PROGRESS", BounceTypography.SETTINGS_BUTTON, m.resetRect.w, 16f)
         assertFitsInside(metrics, "About btn", "ABOUT PUPPY BOUNCE", BounceTypography.SETTINGS_BUTTON, m.aboutRect.w, 16f)
         assertFitsInside(metrics, "Done CTA", "DONE", BounceTypography.PRIMARY_CTA, m.doneRect.w, 16f)
@@ -329,5 +330,106 @@ class UiTypographyAndLayoutTest {
             assertTrue("HUD rescued overlaps combo on $worldW", hud.rescuedCenterX + rescuedHalfW + 8f <= hud.comboPillRect.x)
             assertTrue("HUD combo overlaps score on $worldW", hud.comboPillRect.right + 8f <= hud.scoreRightX - scoreW)
         }
+    }
+
+    @Test
+    fun `all modal, HUD, and control deck hit targets meet 64u physical 48dp floor without overlap`() {
+        val cx = WorldConstants.VIRTUAL_W * 0.5f
+        val cy = WorldConstants.VIRTUAL_H * 0.5f
+        val minPhysical = BounceTheme.PHYSICAL_TOUCH_MIN
+
+        fun assertHitTargetsValid(screen: String, card: HitRect, hitRects: List<HitRect>) {
+            for (i in hitRects.indices) {
+                val r = hitRects[i]
+                assertTrue("$screen hit[$i] width ${r.w} < $minPhysical", r.w >= minPhysical)
+                assertTrue("$screen hit[$i] height ${r.h} < $minPhysical", r.h >= minPhysical)
+                assertTrue("$screen hit[$i] $r must stay inside card $card", card.containsRect(r))
+                for (j in i + 1 until hitRects.size) {
+                    assertFalse("$screen hit[$i] $r overlaps hit[$j] ${hitRects[j]}", r.overlaps(hitRects[j]))
+                }
+            }
+        }
+
+        val title = TitleModalLayout(cx, cy)
+        assertHitTargetsValid("Title", title.card, title.interactiveHitRects)
+        val stage = StageSelectModalLayout(cx, cy)
+        assertHitTargetsValid("StageSelect", stage.card, stage.interactiveHitRects)
+        val pause = PausedModalLayout(cx, cy)
+        assertHitTargetsValid("Paused", pause.card, pause.interactiveHitRects)
+        val clear = StageClearModalLayout(cx, cy)
+        assertHitTargetsValid("StageClear", clear.card, clear.interactiveHitRects)
+        val nap = NaptimeOverModalLayout(cx, cy)
+        assertHitTargetsValid("NaptimeOver", nap.card, nap.interactiveHitRects)
+        val howTo = HowToPlayModalLayout(cx, cy)
+        assertHitTargetsValid("HowToPlay", howTo.card, howTo.interactiveHitRects)
+        val settings = SettingsModalLayout(cx, cy)
+        assertHitTargetsValid("Settings", settings.card, settings.interactiveHitRects)
+        val confirm = ConfirmResetModalLayout(cx, cy)
+        assertHitTargetsValid("ConfirmReset", confirm.card, confirm.interactiveHitRects)
+        val about = AboutModalLayout(cx, cy)
+        assertHitTargetsValid("About", about.card, about.interactiveHitRects)
+
+        val hud = HudBarLayout(0f, WorldConstants.VIRTUAL_W, WorldConstants.ARCADE_MAX_NAP_PILLOWS)
+        assertTrue("HUD pauseHitRect width ${hud.pauseHitRect.w} < $minPhysical", hud.pauseHitRect.w >= minPhysical)
+        assertTrue("HUD pauseHitRect height ${hud.pauseHitRect.h} < $minPhysical", hud.pauseHitRect.h >= minPhysical)
+
+        for (worldW in listOf(960f, 1212f)) {
+            val leftX = BounceControlMapping.computeWorldLeft(worldW)
+            val deck = DeckLayout(leftX, worldW)
+            for (i in 0..2) {
+                val r = deck.laneTapHitRects[i]
+                assertTrue("Deck lane[$i] width ${r.w} < $minPhysical", r.w >= minPhysical)
+                assertTrue("Deck lane[$i] height ${r.h} < $minPhysical", r.h >= minPhysical)
+                for (j in i + 1..2) {
+                    assertFalse("Deck lane[$i] overlaps lane[$j]", r.overlaps(deck.laneTapHitRects[j]))
+                }
+            }
+            assertTrue("Deck leftStep height < $minPhysical", deck.leftStepHitRect.h >= minPhysical)
+            assertTrue("Deck rightStep height < $minPhysical", deck.rightStepHitRect.h >= minPhysical)
+            assertFalse("Deck L/R step buttons overlap", deck.leftStepHitRect.overlaps(deck.rightStepHitRect))
+            assertTrue("Deck dragRail height < $minPhysical", deck.dragRailHitRect.h >= minPhysical)
+        }
+    }
+
+    @Test
+    fun `HUD bar anchors cleanly to top edge across phone and tablet heights`() {
+        for (worldH in listOf(540f, 600f, 720f)) {
+            val hud = HudBarLayout(0f, WorldConstants.VIRTUAL_W, WorldConstants.ARCADE_MAX_NAP_PILLOWS, worldH)
+            assertEquals("HUD top must match worldH=$worldH", worldH, hud.hudY + hud.hudH, 0.01f)
+            assertEquals("HUD background must reach top on worldH=$worldH", worldH, hud.hudY + hud.hudBackgroundH, 0.01f)
+        }
+
+        val cutoutInsets = SafeAreaInsets(left = 68f, right = 32f, top = 16f, bottom = 0f)
+        val hudWithTopCutout = HudBarLayout(0f, 1212f, WorldConstants.ARCADE_MAX_NAP_PILLOWS, 540f, cutoutInsets)
+        assertEquals(540f - 16f - WorldConstants.HUD_HEIGHT, hudWithTopCutout.hudY, 0.01f)
+        assertEquals(540f, hudWithTopCutout.hudY + hudWithTopCutout.hudBackgroundH, 0.01f)
+    }
+
+    @Test
+    fun `HUD and control deck respect display cutout and edge-gesture safe insets`() {
+        val metrics = loadFontMetrics()
+        val insets = SafeAreaInsets(left = 68f, right = 36f, top = 0f, bottom = 0f)
+        val worldW = 1212f
+        val leftX = BounceControlMapping.computeWorldLeft(worldW)
+
+        val hud = HudBarLayout(0f, worldW, WorldConstants.ARCADE_MAX_NAP_PILLOWS, 540f, insets)
+        assertTrue("Pillows start (${hud.pillowsStartX}) must clear left inset (${insets.left})", hud.pillowsStartX >= insets.left)
+        assertTrue(
+            "Pause right (${hud.pauseButtonRect.right}) must clear right inset (${worldW - insets.right})",
+            hud.pauseButtonRect.right <= worldW - insets.right,
+        )
+        val rescuedHalfW = metrics.widthOf("15/15 PUPS", BounceTypography.HUD_LABEL) * 0.5f
+        val scoreW = metrics.widthOf("999999", BounceTypography.HUD_SCORE)
+        assertTrue("HUD wide overlaps rescued with cutout insets", hud.widePillRect.right + 8f <= hud.rescuedCenterX - rescuedHalfW)
+        assertTrue("HUD rescued overlaps combo with cutout insets", hud.rescuedCenterX + rescuedHalfW + 8f <= hud.comboPillRect.x)
+        assertTrue("HUD combo overlaps score with cutout insets", hud.comboPillRect.right + 8f <= hud.scoreRightX - scoreW)
+
+        val deck = DeckLayout(leftX, worldW, insets)
+        assertTrue("Deck pad 0 clears left inset", deck.laneTapHitRects[0].x >= leftX + insets.left)
+        assertTrue("Deck pad 2 clears right inset", deck.laneTapHitRects[2].right <= leftX + worldW - insets.right)
+        assertTrue("Deck left step clears left inset", deck.leftStepHitRect.x >= leftX + insets.left)
+        assertTrue("Deck right step clears right inset", deck.rightStepHitRect.right <= leftX + worldW - insets.right)
+
+        assertFitsInside(metrics, "Drag knob label", "SLIDE", BounceTypography.DECK_DRAG_LABEL, BounceControlMapping.DECK_KNOB_W, 12f)
     }
 }

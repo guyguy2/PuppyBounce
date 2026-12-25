@@ -295,4 +295,27 @@ class PuppyRescueAndNapTest {
         assertEquals(GamePhase.READY, engine.phase)
         assertTrue(engine.activeFlyers.isEmpty())
     }
+
+    @Test
+    fun `totalPuppiesRescued accumulates lifetime total across runs instead of single-run max`() {
+        val engine = BounceEngine(seed = 1010L)
+        engine.startNewRun(Ruleset.ARCADE_16BIT, startStageIndex = 0, seed = 1010L)
+        for (step in 0 until 2000) {
+            autoTrackNextCatch(engine)
+            engine.update(WorldConstants.FIXED_STEP)
+            if (engine.totalRescuedInRun >= 2) break
+        }
+        assertEquals(2, engine.totalRescuedInRun)
+        assertEquals(2, engine.progress.totalPuppiesRescued)
+
+        // Start a second run and rescue 1 puppy; lifetime total must accumulate to 3 (not stay at max(2, 1) = 2)
+        engine.startNewRun(Ruleset.ARCADE_16BIT, startStageIndex = 0, seed = 2020L)
+        for (step in 0 until 1500) {
+            autoTrackNextCatch(engine)
+            engine.update(WorldConstants.FIXED_STEP)
+            if (engine.totalRescuedInRun >= 1) break
+        }
+        assertEquals(1, engine.totalRescuedInRun)
+        assertEquals(3, engine.progress.totalPuppiesRescued)
+    }
 }

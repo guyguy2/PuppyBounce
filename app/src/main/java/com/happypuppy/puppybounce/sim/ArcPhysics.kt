@@ -14,6 +14,15 @@ data class ArcSample(
 )
 
 /**
+ * Reusable zero-allocation holder for 60 Hz simulation and render-loop arc sampling.
+ */
+class MutableArcSample(
+    var x: Float = 0f,
+    var y: Float = 0f,
+    var vy: Float = 0f,
+)
+
+/**
  * Exact analytical parabolic arc solver & catch evaluator.
  * Pure Kotlin (zero android.* or com.badlogic.gdx.* imports).
  */
@@ -51,6 +60,22 @@ object ArcPhysics {
         val y = startY + vy0 * elapsed + 0.5f * WorldConstants.GRAVITY * elapsed * elapsed
         val vy = vy0 + WorldConstants.GRAVITY * elapsed
         return ArcSample(x = x, y = y, vy = vy)
+    }
+
+    /**
+     * Zero-allocation analytical parabolic evaluation into a caller-owned [MutableArcSample].
+     */
+    fun evaluatePositionInto(
+        startX: Float,
+        startY: Float,
+        vx: Float,
+        vy0: Float,
+        elapsed: Float,
+        out: MutableArcSample,
+    ) {
+        out.x = startX + vx * elapsed
+        out.y = startY + vy0 * elapsed + 0.5f * WorldConstants.GRAVITY * elapsed * elapsed
+        out.vy = vy0 + WorldConstants.GRAVITY * elapsed
     }
 
     /**

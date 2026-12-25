@@ -76,6 +76,8 @@ class BounceEngine(
     private var balloonActiveInWave: Boolean = false
     private var balloonRetryTimer: Float = -1f
     private var pendingEndlessStageNumber: Int = 1
+    private var cachedDynamicTier: Int = -1
+    private val scratchArcSample = MutableArcSample()
 
     private var rng = SplitMix64(seed)
     private var scheduler = WaveScheduler(WorldConstants.MIN_CROSS_COL_GAP_ARCADE)
@@ -138,7 +140,11 @@ class BounceEngine(
             phase = GamePhase.PLAYING
             return
         }
-        val nextIndex = (currentStageIndex + 1) % StageCatalog.TOTAL_ARCADE_STAGES
+        val nextIndex = if (currentStageIndex + 1 >= StageCatalog.TOTAL_ARCADE_STAGES) {
+            currentStageIndex
+        } else {
+            currentStageIndex + 1
+        }
         beginStage(nextIndex)
         phase = GamePhase.PLAYING
     }
@@ -150,9 +156,18 @@ class BounceEngine(
     private fun beginStage(stageIndex: Int) {
         currentStageIndex = stageIndex
         stageConfig = when (ruleset) {
-            Ruleset.ARCADE_16BIT -> StageCatalog.stageAt(stageIndex)
-            Ruleset.CLASSIC_1984 -> StageCatalog.classicConfig(totalRescuedInRun)
-            Ruleset.ENDLESS_MEADOW -> StageCatalog.endlessConfig(totalRescuedInRun)
+            Ruleset.ARCADE_16BIT -> {
+                cachedDynamicTier = -1
+                StageCatalog.stageAt(stageIndex)
+            }
+            Ruleset.CLASSIC_1984 -> {
+                cachedDynamicTier = (totalRescuedInRun / 10).coerceIn(0, 8)
+                StageCatalog.classicConfig(totalRescuedInRun)
+            }
+            Ruleset.ENDLESS_MEADOW -> {
+                cachedDynamicTier = (totalRescuedInRun / 12).coerceIn(0, 8)
+                StageCatalog.endlessConfig(totalRescuedInRun)
+            }
         }
         activeFlyers.clear()
         activeCushionEvents.clear()
@@ -263,21 +278,29 @@ class BounceEngine(
             snoozingPups[i].zzzPhase += dt
         }
 
-        // Refresh Classic / Endless dynamic pacing
+        // Refresh Classic / Endless dynamic pacing only on tier boundary changes (zero-GC hot path)
         if (ruleset == Ruleset.CLASSIC_1984) {
-            stageConfig = StageCatalog.classicConfig(totalRescuedInRun)
-        } else if (ruleset == Ruleset.ENDLESS_MEADOW) {
-            val refreshed = StageCatalog.endlessConfig(totalRescuedInRun)
-            if (refreshed.stageNumber != pendingEndlessStageNumber) {
-                pendingEndlessStageNumber = refreshed.stageNumber
+            val tier = (totalRescuedInRun / 10).coerceIn(0, 8)
+            if (tier != cachedDynamicTier) {
+                cachedDynamicTier = tier
+                stageConfig = StageCatalog.classicConfig(totalRescuedInRun)
             }
-            stageConfig = refreshed
+        } else if (ruleset == Ruleset.ENDLESS_MEADOW) {
+            val tier = (totalRescuedInRun / 12).coerceIn(0, 8)
+            if (tier != cachedDynamicTier) {
+                cachedDynamicTier = tier
+                val refreshed = StageCatalog.endlessConfig(totalRescuedInRun)
+                if (refreshed.stageNumber != pendingEndlessStageNumber) {
+                    pendingEndlessStageNumber = refreshed.stageNumber
+                }
+                stageConfig = refreshed
+            }
         }
 
         // Scheduled puppy launches
         val waitingForEndlessRally = ruleset == Ruleset.ENDLESS_MEADOW &&
             totalRescuedInRun >= nextEndlessRallyAt
-        val inFlightPuppies = activeFlyers.count { it.active && it.kind == FlyerKind.PUPPY }
+        val inFlightPuppies = countActivePuppies()
         val canSpawnMorePuppies = when (ruleset) {
             Ruleset.ARCADE_16BIT -> (rescuedInWave + inFlightPuppies) < stageConfig.targetPuppies
             Ruleset.CLASSIC_1984 -> !balloonActiveInWave && balloonRetryTimer < 0f
@@ -292,14 +315,14 @@ class BounceEngine(
             !balloonActiveInWave &&
             balloonRetryTimer < 0f &&
             rescuedInWave >= stageConfig.targetPuppies &&
-            activeFlyers.none { it.active && it.kind == FlyerKind.PUPPY }
+            countActivePuppies() == 0
         ) {
             launchConfettiBalloon(outEvents)
         } else if (ruleset == Ruleset.ENDLESS_MEADOW &&
             !balloonActiveInWave &&
             balloonRetryTimer < 0f &&
             totalRescuedInRun >= nextEndlessRallyAt &&
-            activeFlyers.none { it.active && it.kind == FlyerKind.PUPPY }
+            countActivePuppies() == 0
         ) {
             nextEndlessRallyAt += 12
             launchConfettiBalloon(outEvents)
@@ -386,7 +409,7 @@ class BounceEngine(
             spawnGoldenBone(outEvents)
         }
 
-        val inFlightAfter = activeFlyers.count { it.active && it.kind == FlyerKind.PUPPY }
+        val inFlightAfter = countActivePuppies()
         val shouldScheduleAnother = when (ruleset) {
             Ruleset.ARCADE_16BIT -> (rescuedInWave + inFlightAfter) < stageConfig.targetPuppies
             Ruleset.CLASSIC_1984 -> true
@@ -490,10 +513,10 @@ class BounceEngine(
             if (f.happyPoseTimer > 0f) {
                 f.happyPoseTimer = (f.happyPoseTimer - dt).coerceAtLeast(0f)
             }
-            val sample = ArcPhysics.evaluatePosition(f.startX, f.startY, f.vx, f.vy0, f.arcElapsed)
-            f.x = sample.x
-            f.y = sample.y
-            f.vy = sample.vy
+            ArcPhysics.evaluatePositionInto(f.startX, f.startY, f.vx, f.vy0, f.arcElapsed, scratchArcSample)
+            f.x = scratchArcSample.x
+            f.y = scratchArcSample.y
+            f.vy = scratchArcSample.vy
 
             when (f.kind) {
                 FlyerKind.PUPPY -> handlePuppyStep(f, halfWidth, outEvents)
@@ -591,6 +614,7 @@ class BounceEngine(
         f.active = false
         rescuedInWave += 1
         totalRescuedInRun += 1
+        progress = progress.copy(totalPuppiesRescued = progress.totalPuppiesRescued + 1)
         val pts = f.breed.rescuePts * combo
         score += pts
         if (combo < WorldConstants.MAX_COMBO) {
@@ -638,7 +662,7 @@ class BounceEngine(
 
         // Ensure replacement puppy is scheduled if a cushion nap happened near wave end
         if (ruleset == Ruleset.ARCADE_16BIT) {
-            val inFlightAfter = activeFlyers.count { it.active && it.kind == FlyerKind.PUPPY }
+            val inFlightAfter = countActivePuppies()
             if ((rescuedInWave + inFlightAfter) < stageConfig.targetPuppies && nextScheduledSpawnTime <= simTime) {
                 scheduleNextPuppy(simTime + 0.45f)
             }
@@ -913,17 +937,25 @@ class BounceEngine(
         progress = when (ruleset) {
             Ruleset.ARCADE_16BIT -> progress.copy(
                 arcadeHighScore = max(progress.arcadeHighScore, score),
-                totalPuppiesRescued = max(progress.totalPuppiesRescued, totalRescuedInRun),
             )
             Ruleset.CLASSIC_1984 -> progress.copy(
                 classicHighScore = max(progress.classicHighScore, score),
-                totalPuppiesRescued = max(progress.totalPuppiesRescued, totalRescuedInRun),
             )
             Ruleset.ENDLESS_MEADOW -> progress.copy(
                 endlessHighScore = max(progress.endlessHighScore, score),
-                totalPuppiesRescued = max(progress.totalPuppiesRescued, totalRescuedInRun),
             )
         }
+    }
+
+    private fun countActivePuppies(): Int {
+        var count = 0
+        for (i in 0 until activeFlyers.size) {
+            val f = activeFlyers[i]
+            if (f.active && f.kind == FlyerKind.PUPPY) {
+                count++
+            }
+        }
+        return count
     }
 
     /**

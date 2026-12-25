@@ -135,4 +135,20 @@ class ArcPhysicsTest {
         assertEquals(WorldConstants.RASCAL_X, end.x, 0.01f)
         assertEquals(WorldConstants.RASCAL_Y, end.y, 0.01f)
     }
+
+    @Test
+    fun `evaluatePositionInto matches evaluatePosition and StageCatalog reuses cached dynamic configs`() {
+        val dur = ArcPhysics.hopDuration(0, PuppyBreed.BISCUIT, 1.0f, 1)
+        val arc = ArcPhysics.solveArc(WorldConstants.LAUNCH_X, WorldConstants.WINDOW_Y[1], WorldConstants.COL_X[0], WorldConstants.CATCH_Y, dur)
+        val expected = ArcPhysics.evaluatePosition(WorldConstants.LAUNCH_X, WorldConstants.WINDOW_Y[1], arc.vx, arc.vy0, dur * 0.5f)
+        val out = MutableArcSample()
+        ArcPhysics.evaluatePositionInto(WorldConstants.LAUNCH_X, WorldConstants.WINDOW_Y[1], arc.vx, arc.vy0, dur * 0.5f, out)
+
+        assertEquals(expected.x, out.x, 0.0001f)
+        assertEquals(expected.y, out.y, 0.0001f)
+        assertEquals(expected.vy, out.vy, 0.0001f)
+
+        assertTrue("Classic tier configs must be cached without per-step allocation", StageCatalog.classicConfig(0) === StageCatalog.classicConfig(9))
+        assertTrue("Endless tier configs must be cached without per-step allocation", StageCatalog.endlessConfig(0) === StageCatalog.endlessConfig(11))
+    }
 }

@@ -24,6 +24,8 @@ private class GdxBounceAudioBackend : BounceAudioBackend {
     private val sounds = HashMap<String, Sound>(24)
     private val musicTracks = HashMap<String, Music>(8)
     private var currentTrackName: String? = null
+    private var currentTrackStarted: Boolean = false
+    private var currentTrackPaused: Boolean = false
 
     override fun loadSound(path: String): Boolean {
         val file = Gdx.files.internal(path)
@@ -53,18 +55,31 @@ private class GdxBounceAudioBackend : BounceAudioBackend {
         if (currentTrackName != name) {
             currentTrackName?.let { prev -> musicTracks[prev]?.stop() }
             currentTrackName = name
+            currentTrackStarted = false
+            currentTrackPaused = false
         }
         track.isLooping = looping
         track.volume = volume
-        if (!track.isPlaying) {
+        if (looping) {
+            if (!track.isPlaying) {
+                track.play()
+                currentTrackStarted = true
+                currentTrackPaused = false
+            }
+        } else if (!currentTrackStarted || currentTrackPaused) {
             track.play()
+            currentTrackStarted = true
+            currentTrackPaused = false
         }
     }
 
     override fun pauseMusic() {
         currentTrackName?.let { name ->
             val m = musicTracks[name]
-            if (m != null && m.isPlaying) m.pause()
+            if (m != null && m.isPlaying) {
+                m.pause()
+                currentTrackPaused = true
+            }
         }
     }
 
@@ -73,6 +88,8 @@ private class GdxBounceAudioBackend : BounceAudioBackend {
             if (m.isPlaying) m.stop()
         }
         currentTrackName = null
+        currentTrackStarted = false
+        currentTrackPaused = false
     }
 
     override fun vibrate(ms: Int) {
@@ -91,6 +108,8 @@ private class GdxBounceAudioBackend : BounceAudioBackend {
         for (m in musicTracks.values) m.dispose()
         musicTracks.clear()
         currentTrackName = null
+        currentTrackStarted = false
+        currentTrackPaused = false
     }
 }
 
@@ -102,6 +121,9 @@ class BounceAudioController(
     private val backend: BounceAudioBackend = GdxBounceAudioBackend(),
 ) {
     private val lastPlayedMs = HashMap<String, Long>(24)
+    private var activeMusicTrack: String? = null
+    private var activeMusicLooping: Boolean = true
+    private var musicPaused: Boolean = false
 
     init {
         val sfxNames = arrayOf(
@@ -138,23 +160,44 @@ class BounceAudioController(
         hasBalloon: Boolean,
         chapter: Int,
     ) {
-        if (splashActive || !settings.musicEnabled) {
+        if (splashActive || !settings.musicEnabled || phase == GamePhase.INTRO || phase == GamePhase.PAUSED) {
             backend.pauseMusic()
+            musicPaused = true
             return
         }
+        val trackName: String
+        val looping: Boolean
+        val volume: Float
         when (phase) {
-            GamePhase.INTRO -> backend.pauseMusic()
-            GamePhase.READY, GamePhase.STAGE_SELECT ->
-                backend.playMusicTrack("title_meadow", looping = true, volume = 0.55f)
-            GamePhase.PLAYING -> {
-                val track = if (hasBalloon || chapter >= 4) "rally_rush" else "tarantella_bounce"
-                backend.playMusicTrack(track, looping = true, volume = 0.55f)
+            GamePhase.READY, GamePhase.STAGE_SELECT -> {
+                trackName = "title_meadow"
+                looping = true
+                volume = 0.55f
             }
-            GamePhase.PAUSED -> backend.pauseMusic()
-            GamePhase.STAGE_CLEAR ->
-                backend.playMusicTrack("stage_clear_fanfare", looping = false, volume = 0.65f)
-            GamePhase.NAPTIME_OVER ->
-                backend.playMusicTrack("naptime_lullaby", looping = true, volume = 0.55f)
+            GamePhase.PLAYING -> {
+                trackName = if (hasBalloon || chapter >= 4) "rally_rush" else "tarantella_bounce"
+                looping = true
+                volume = 0.55f
+            }
+            GamePhase.STAGE_CLEAR -> {
+                trackName = "stage_clear_fanfare"
+                looping = false
+                volume = 0.65f
+            }
+            GamePhase.NAPTIME_OVER -> {
+                trackName = "naptime_lullaby"
+                looping = true
+                volume = 0.55f
+            }
+            GamePhase.INTRO, GamePhase.PAUSED -> return
+        }
+
+        val trackChanged = activeMusicTrack != trackName
+        if (trackChanged || (musicPaused && looping)) {
+            activeMusicTrack = trackName
+            activeMusicLooping = looping
+            musicPaused = false
+            backend.playMusicTrack(trackName, looping = looping, volume = volume)
         }
     }
 
@@ -234,11 +277,14 @@ class BounceAudioController(
     fun pauseAll() {
         backend.stopAllSounds()
         backend.pauseMusic()
+        musicPaused = true
     }
 
     fun stopAll() {
         backend.stopAllSounds()
         backend.stopMusic()
+        activeMusicTrack = null
+        musicPaused = false
     }
 
     private fun playSfx(
@@ -264,6 +310,8 @@ class BounceAudioController(
 
     fun dispose() {
         backend.dispose()
+        activeMusicTrack = null
+        musicPaused = false
     }
 
     companion object {

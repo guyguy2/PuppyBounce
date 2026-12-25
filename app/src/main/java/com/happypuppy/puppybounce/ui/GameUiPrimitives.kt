@@ -28,6 +28,10 @@ object GameUiPalette {
     val ACCENT_WARN: Color = Color.valueOf("F59E0B")
     val ACCENT_DANGER: Color = Color.valueOf("FB7185")
     val ACCENT_SUCCESS: Color = Color.valueOf("34D399")
+
+    val DECK_BG: Color = Color.valueOf(BounceTheme.DECK_BG_HEX).apply { a = 0.96f }
+    val DECK_PAD: Color = Color.valueOf(BounceTheme.DECK_PAD_HEX).apply { a = 0.96f }
+    val DECK_PAD_ACTIVE: Color = Color.valueOf(BounceTheme.DECK_PAD_ACTIVE_HEX).apply { a = 0.96f }
 }
 
 object GameUiPrimitives {
@@ -65,11 +69,12 @@ object GameUiPrimitives {
         worldH: Float,
         card: HitRect,
         accentBorder: Color = GameUiPalette.ACCENT_PRIMARY,
+        leftX: Float = 0f,
     ) {
         enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = GameUiPalette.SCRIM_MODAL
-        shapes.rect(0f, 0f, worldW, worldH)
+        shapes.rect(leftX, 0f, worldW, worldH)
         drawRoundedRectFilled(shapes, card.x - 2f, card.y - 2f, card.w + 4f, card.h + 4f, 18f, accentBorder)
         drawRoundedRectFilled(shapes, card.x, card.y, card.w, card.h, 16f, GameUiPalette.SURFACE_CARD)
         shapes.end()

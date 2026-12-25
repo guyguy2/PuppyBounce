@@ -33,8 +33,9 @@ data class BounceIconControlSpec(
 
 object BounceUiControls {
     const val MIN_TOUCH_TARGET = 48f
+    const val MIN_PHYSICAL_HIT_TARGET = BounceTheme.PHYSICAL_TOUCH_MIN
     const val MIN_GAP = 8f
-    const val PAUSE_BTN_W = 56f
+    const val PAUSE_BTN_W = 64f
     const val PAUSE_BTN_H = 48f
     const val CLOSE_X_SIZE = 48f
     const val ICON_INSET_X = 24f

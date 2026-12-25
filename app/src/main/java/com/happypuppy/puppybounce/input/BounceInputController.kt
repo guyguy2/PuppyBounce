@@ -9,8 +9,8 @@ import com.happypuppy.puppybounce.sim.BounceEngine
 import com.happypuppy.puppybounce.sim.BounceEvent
 import com.happypuppy.puppybounce.sim.ControlPreset
 import com.happypuppy.puppybounce.sim.GamePhase
-import com.happypuppy.puppybounce.sim.WorldConstants
 import com.happypuppy.puppybounce.ui.ActiveSheet
+import com.happypuppy.puppybounce.ui.BounceControlMapping
 import com.happypuppy.puppybounce.ui.BounceHudAndModals
 import com.happypuppy.puppybounce.ui.StartupSplashController
 
@@ -52,24 +52,25 @@ class BounceInputController(
             return true
         }
 
-        // Top HUD Pause button during active play
-        if (hudAndModals.pauseButtonRect.contains(ux, uy)) {
+        // Top HUD Pause button during active play (>= 64u physical touch target)
+        if (hudAndModals.pauseHitRect.contains(ux, uy)) {
             onPauseToggle()
             return true
         }
 
-        // Ignore taps inside the top HUD bar
-        if (uy >= WorldConstants.HUD_BOTTOM_Y) {
+        // Ignore taps inside the dynamically anchored top HUD bar
+        if (uy >= hudAndModals.hudBottomY) {
             return true
         }
 
         worldViewport.unproject(scratchWorld.set(screenX.toFloat(), screenY.toFloat()))
         val wx = scratchWorld.x
         val wy = scratchWorld.y
+        val deck = worldRenderer.deckLayout
 
         when (engine.progress.settings.controlPreset) {
             ControlPreset.THREE_LANE_TAP -> {
-                val lane = laneForTap(wx)
+                val lane = BounceControlMapping.laneForTap(wx, wy, deck)
                 moveEvents.clear()
                 engine.snapToColumn(lane, moveEvents)
                 if (moveEvents.isNotEmpty()) onLaneMoved()
@@ -79,17 +80,11 @@ class BounceInputController(
                 applyDirectDrag(wx)
             }
             ControlPreset.LEFT_RIGHT_BUTTONS -> {
-                when {
-                    worldRenderer.leftStepRect.contains(wx, wy) || wx < WorldConstants.VIRTUAL_W * 0.45f -> {
-                        moveEvents.clear()
-                        engine.stepColumn(-1, moveEvents)
-                        if (moveEvents.isNotEmpty()) onLaneMoved()
-                    }
-                    worldRenderer.rightStepRect.contains(wx, wy) || wx > WorldConstants.VIRTUAL_W * 0.55f -> {
-                        moveEvents.clear()
-                        engine.stepColumn(1, moveEvents)
-                        if (moveEvents.isNotEmpty()) onLaneMoved()
-                    }
+                val delta = BounceControlMapping.leftRightStepDelta(wx, wy, deck)
+                if (delta != 0) {
+                    moveEvents.clear()
+                    engine.stepColumn(delta, moveEvents)
+                    if (moveEvents.isNotEmpty()) onLaneMoved()
                 }
             }
         }
@@ -164,27 +159,8 @@ class BounceInputController(
         return false
     }
 
-    private fun laneForTap(worldX: Float): Int {
-        for (i in 0..2) {
-            if (worldRenderer.laneTapRects[i].contains(worldX, 24f)) return i
-        }
-        val mid01 = (WorldConstants.COL_X[0] + WorldConstants.COL_X[1]) * 0.5f // 400
-        val mid12 = (WorldConstants.COL_X[1] + WorldConstants.COL_X[2]) * 0.5f // 600
-        return when {
-            worldX < mid01 -> 0
-            worldX < mid12 -> 1
-            else -> 2
-        }
-    }
-
     private fun applyDirectDrag(worldX: Float) {
-        val rail = worldRenderer.dragRailRect
-        val mappedX = if (rail.w > 1f) {
-            val norm = ((worldX - rail.x) / rail.w).coerceIn(0f, 1f)
-            WorldConstants.COL_X[0] + norm * (WorldConstants.COL_X[2] - WorldConstants.COL_X[0])
-        } else {
-            worldX
-        }
+        val mappedX = BounceControlMapping.directDragTargetX(worldX)
         moveEvents.clear()
         engine.setDirectDragX(mappedX, moveEvents)
         if (moveEvents.isNotEmpty()) onLaneMoved()
